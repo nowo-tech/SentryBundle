@@ -55,7 +55,7 @@ return [
 
 ## Requirements
 
-- PHP >= 8.2, < 8.6
+- PHP >= 8.2, < 8.7
 - Symfony >= 7.0 || >= 8.0
 - Sentry Symfony Bundle >= 5.10 || >= 6.0 (5.10 isolates the Sentry scope per request in long-running workers)
 
