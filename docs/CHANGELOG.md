@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.13.1] - 2026-12-13](#1131---2026-12-13)
 - [[1.13.0] - 2026-11-12](#1130---2026-11-12)
 - [[1.12.0] - 2026-11-10](#1120---2026-11-10)
 - [[1.11.3] - 2026-10-28](#1113---2026-10-28)
@@ -48,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.1] - 2026-12-13
+
 ### Changed
 
 - PHP 8.6 and Symfony 8.2 support in CI (both stable, no allowed failures): `composer.json` allows PHP below 8.7 (was below 8.6) and a forward-compatibility workflow runs the suite on PHP 8.6 and on Symfony 8.2.
@@ -62,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - README: PHP coverage figure is 99.78% (909/911, CI) and names the two uncovered lines (REQ-TEST-007); the private-recipes example in the Flex recipe README uses a `<your-org>` placeholder instead of a non-existent `nowo-tech/recipes` repository (REQ-DOCS-014).
 - Spec Kit baseline: `code-inventory.md` maps all 31 `src/` files again (the 1.12–1.13 user context ports, `UserRef`, `HiddenValues` and `ErrorReporterInterface` were missing) and `spec.md` gains `FR-USER-001` (REQ-SPECKIT-001/003).
 - Demo: Symfony 8.2.
+
+[1.13.1]: https://github.com/nowo-tech/SentryBundle/releases/tag/v1.13.1
 
 ## [1.13.0] - 2026-11-12
 
