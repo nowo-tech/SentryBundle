@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.13.2] - 2026-12-21](#1132---2026-12-21)
 - [[1.13.1] - 2026-12-13](#1131---2026-12-13)
 - [[1.13.0] - 2026-11-12](#1130---2026-11-12)
 - [[1.12.0] - 2026-11-10](#1120---2026-11-10)
@@ -48,6 +49,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - [[1.0.0] - Initial Release](#100---initial-release)
 
 ## [Unreleased]
+
+## [1.13.2] - 2026-12-21
 
 sentry-symfony 6 is really supported. Before, the bundle could be installed with it but reported nothing. See
 [UPGRADING](UPGRADING.md#to-1132).
@@ -95,6 +98,8 @@ sentry-symfony 6 is really supported. Before, the bundle could be installed with
 ### CI
 
 - New `Sentry SDK` cells run the suite on sentry-symfony 5.10.0, `^5.18` and `^6.0`, in light mode too.
+
+[1.13.2]: https://github.com/nowo-tech/SentryBundle/releases/tag/v1.13.2
 
 ## [1.13.1] - 2026-12-13
 
