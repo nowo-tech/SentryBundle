@@ -6,12 +6,10 @@ namespace Nowo\SentryBundle\Tests\Unit\EventListener;
 
 use Exception;
 use Nowo\SentryBundle\EventListener\SentryRequestListener;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use Nowo\SentryBundle\User\SentryUserContextProviderInterface;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Sentry\Event;
-use Sentry\State\Hub;
-use Sentry\State\HubInterface;
 use Sentry\State\Scope;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
@@ -36,8 +34,8 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestConfiguresScope(): void
     {
-        $scope    = $this->createMock(Scope::class);
-        $hub      = $this->createMock(HubInterface::class);
+        $scope    = $this->createMock(SentryApi::scopeClass());
+        $hub      = $this->createMock(SentryApi::serviceId());
         $security = $this->createMock(Security::class);
 
         $request = Request::create('https://example.com/test');
@@ -47,7 +45,7 @@ class SentryRequestListenerTest extends TestCase
         $event  = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(static function ($callback) use ($scope) {
                 $callback($scope);
 
@@ -68,14 +66,14 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestIgnoresSubRequests(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $security = $this->createMock(Security::class);
 
         $request = Request::create('https://example.com/test');
         $kernel  = $this->createMock(HttpKernelInterface::class);
         $event   = new RequestEvent($kernel, $request, HttpKernelInterface::SUB_REQUEST);
 
-        $hub->expects($this->never())->method('configureScope');
+        $hub->expects($this->never())->method(SentryApi::configureScope());
 
         $config   = ['enabled' => true];
         $listener = new SentryRequestListener($hub, $config, 'test', $security);
@@ -87,8 +85,8 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWithAuthenticatedUser(): void
     {
-        $scope    = $this->createMock(Scope::class);
-        $hub      = $this->createMock(HubInterface::class);
+        $scope    = $this->createMock(SentryApi::scopeClass());
+        $hub      = $this->createMock(SentryApi::serviceId());
         $security = $this->createMock(Security::class);
         $user     = $this->createMock(UserInterface::class);
 
@@ -102,7 +100,7 @@ class SentryRequestListenerTest extends TestCase
         $event  = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(static function ($callback) use ($scope) {
                 $callback($scope);
 
@@ -131,14 +129,14 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWhenDisabled(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $security = $this->createMock(Security::class);
 
         $request = Request::create('https://example.com/test');
         $kernel  = $this->createMock(HttpKernelInterface::class);
         $event   = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 
-        $hub->expects($this->never())->method('configureScope');
+        $hub->expects($this->never())->method(SentryApi::configureScope());
 
         $config   = ['enabled' => false];
         $listener = new SentryRequestListener($hub, $config, 'test', $security);
@@ -150,8 +148,8 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestRespectsConfiguration(): void
     {
-        $scope    = $this->createMock(Scope::class);
-        $hub      = $this->createMock(HubInterface::class);
+        $scope    = $this->createMock(SentryApi::scopeClass());
+        $hub      = $this->createMock(SentryApi::serviceId());
         $security = $this->createMock(Security::class);
 
         $request = Request::create('https://example.com/test');
@@ -161,7 +159,7 @@ class SentryRequestListenerTest extends TestCase
         $event  = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(static function ($callback) use ($scope) {
                 $callback($scope);
 
@@ -210,8 +208,8 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWithSession(): void
     {
-        $scope    = $this->createMock(Scope::class);
-        $hub      = $this->createMock(HubInterface::class);
+        $scope    = $this->createMock(SentryApi::scopeClass());
+        $hub      = $this->createMock(SentryApi::serviceId());
         $security = $this->createMock(Security::class);
         $session  = $this->createMock(SessionInterface::class);
         $session->method('isStarted')->willReturn(true);
@@ -224,7 +222,7 @@ class SentryRequestListenerTest extends TestCase
         $event  = new RequestEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(static function ($callback) use ($scope) {
                 $callback($scope);
 
@@ -247,9 +245,9 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWhenGetSessionThrows(): void
     {
-        $scope = $this->createMock(Scope::class);
-        $hub   = $this->createMock(HubInterface::class);
-        $hub->expects($this->once())->method('configureScope')->with($this->callback(static function ($cb) use ($scope) {
+        $scope = $this->createMock(SentryApi::scopeClass());
+        $hub   = $this->createMock(SentryApi::serviceId());
+        $hub->expects($this->once())->method(SentryApi::configureScope())->with($this->callback(static function ($cb) use ($scope) {
             $cb($scope);
 
             return true;
@@ -285,9 +283,9 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWhenGetSessionThrowsRedisException(): void
     {
-        $scope = $this->createMock(Scope::class);
-        $hub   = $this->createMock(HubInterface::class);
-        $hub->expects($this->once())->method('configureScope')->with($this->callback(static function ($cb) use ($scope) {
+        $scope = $this->createMock(SentryApi::scopeClass());
+        $hub   = $this->createMock(SentryApi::serviceId());
+        $hub->expects($this->once())->method(SentryApi::configureScope())->with($this->callback(static function ($cb) use ($scope) {
             $cb($scope);
 
             return true;
@@ -322,8 +320,8 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWhenConfigureScopeThrows(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('configureScope')->willThrowException(new Exception('Sentry error'));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::configureScope())->willThrowException(new Exception('Sentry error'));
         $security = $this->createMock(Security::class);
 
         $request = Request::create('https://example.com/test');
@@ -342,11 +340,11 @@ class SentryRequestListenerTest extends TestCase
      */
     public function testOnKernelRequestWhenScopeCallbackThrows(): void
     {
-        $scope = $this->createMock(Scope::class);
+        $scope = $this->createMock(SentryApi::scopeClass());
         $scope->method('setTag')->willThrowException(new RuntimeException('Sentry scope error'));
-        $hub = $this->createMock(HubInterface::class);
+        $hub = $this->createMock(SentryApi::serviceId());
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(static function ($callback) use ($scope) {
                 $callback($scope);
 
@@ -367,7 +365,7 @@ class SentryRequestListenerTest extends TestCase
 
     public function testAnonymousRequestClearsUserAndSessionLeftByPreviousRequestOnSharedHub(): void
     {
-        $hub  = new Hub();
+        $hub  = SentryApi::newService();
         $user = $this->createMock(UserInterface::class);
         $user->method('getUserIdentifier')->willReturn('alice@example.com');
         $security = $this->createMock(Security::class);
@@ -383,23 +381,22 @@ class SentryRequestListenerTest extends TestCase
         $kernel   = $this->createMock(HttpKernelInterface::class);
 
         $listener->onKernelRequest(new RequestEvent($kernel, $authenticated, HttpKernelInterface::MAIN_REQUEST));
-        $hub->configureScope(function (Scope $scope): void {
+        SentryApi::scope($hub, function (Scope $scope): void {
             $this->assertSame(hash('sha256', 'alice@example.com'), $scope->getUser()?->getId());
             $this->assertNull($scope->getUser()?->getUsername());
         });
 
         // Next request on the same worker: anonymous, no session.
         $listener->onKernelRequest(new RequestEvent($kernel, Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
-        $hub->configureScope(function (Scope $scope): void {
+        SentryApi::scope($hub, function (Scope $scope): void {
             $this->assertNull($scope->getUser());
-            $event = $scope->applyToEvent(Event::createEvent());
-            $this->assertNull($event?->getExtra()['session_id'] ?? null);
+            $this->assertNull(SentryApi::extraOf($scope)['session_id'] ?? null);
         });
     }
 
     public function testCustomUserContextProviderIsUsed(): void
     {
-        $hub      = new Hub();
+        $hub      = SentryApi::newService();
         $security = $this->createMock(Security::class);
         $security->method('getUser')->willReturn($this->createMock(UserInterface::class));
         $provider = $this->createMock(SentryUserContextProviderInterface::class);
@@ -408,15 +405,15 @@ class SentryRequestListenerTest extends TestCase
         $listener = new SentryRequestListener($hub, ['set_user_info' => true], 'prod', $security, $provider);
         $listener->onKernelRequest(new RequestEvent($this->createMock(HttpKernelInterface::class), Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
 
-        $hub->configureScope(function (Scope $scope): void {
+        SentryApi::scope($hub, function (Scope $scope): void {
             $this->assertSame('member-9f2', $scope->getUser()?->getId());
         });
     }
 
     public function testProviderReturningNullOrThrowingClearsTheUser(): void
     {
-        $hub = new Hub();
-        $hub->configureScope(static function (Scope $scope): void {
+        $hub = SentryApi::newService();
+        SentryApi::scope($hub, static function (Scope $scope): void {
             $scope->setUser(['id' => 'previous']);
         });
         $security = $this->createMock(Security::class);
@@ -428,10 +425,10 @@ class SentryRequestListenerTest extends TestCase
 
         foreach ([1, 2] as $_) {
             $listener->onKernelRequest(new RequestEvent($kernel, Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
-            $hub->configureScope(function (Scope $scope): void {
+            SentryApi::scope($hub, function (Scope $scope): void {
                 $this->assertNull($scope->getUser());
             });
-            $hub->configureScope(static function (Scope $scope): void {
+            SentryApi::scope($hub, static function (Scope $scope): void {
                 $scope->setUser(['id' => 'previous']);
             });
         }

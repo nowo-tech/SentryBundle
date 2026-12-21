@@ -39,6 +39,8 @@ final class NowoSentryBundle extends Bundle
     {
         parent::build($container);
 
+        // 1.13.2: the hub (sentry-symfony 5.x) or the Sentry service (6.x), whichever is registered.
+        $container->addCompilerPass(new DependencyInjection\Compiler\SentryServicePass());
         $container->addCompilerPass(new DependencyInjection\Compiler\BeforeSendChainPass());
         $container->addCompilerPass(new DependencyInjection\Compiler\BeforeSendTransactionChainPass());
         // 1.13: the request listener uses the user context provider the host chose (deprecated or framework-free port).

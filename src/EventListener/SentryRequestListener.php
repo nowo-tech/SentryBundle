@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Nowo\SentryBundle\EventListener;
 
 use Exception;
+use Nowo\SentryBundle\Internal\SentryGateway;
 use Nowo\SentryBundle\User\DefaultSentryUserContextProvider;
 use Nowo\SentryBundle\User\SentryUserContextProviderInterface;
 use Nowo\SentryBundle\User\UserContextProviderInterface;
 use Nowo\SentryBundle\User\UserRefFactory;
+use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
 use Sentry\State\Scope;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -31,10 +33,12 @@ final class SentryRequestListener
 {
     private readonly SentryUserContextProviderInterface|UserContextProviderInterface $userContextProvider;
 
+    private readonly ?SentryGateway $sentry;
+
     /**
      * Constructs the Sentry request listener.
      *
-     * @param HubInterface $sentryHub The Sentry hub instance for configuring error reporting scope
+     * @param HubInterface|Sentry|null $sentryHub The hub (sentry-symfony 5.x) or the Sentry service (6.x)
      * @param array<string, mixed> $config The listener configuration
      * @param string $environment The current application environment (prod, dev, staging, etc.)
      * @param Security|null $security The security service for accessing authenticated user information
@@ -44,12 +48,13 @@ final class SentryRequestListener
      *                                                                                                  both); null = {@see DefaultSentryUserContextProvider}
      */
     public function __construct(
-        private readonly ?HubInterface $sentryHub,
+        HubInterface|Sentry|null $sentryHub,
         private readonly array $config,
         private readonly string $environment,
         private readonly ?Security $security = null,
         SentryUserContextProviderInterface|UserContextProviderInterface|null $userContextProvider = null,
     ) {
+        $this->sentry              = SentryGateway::from($sentryHub);
         $this->userContextProvider = $userContextProvider ?? new DefaultSentryUserContextProvider($sentryHub);
     }
 
@@ -102,12 +107,12 @@ final class SentryRequestListener
         }
 
         try {
-            // Verify Sentry is properly configured and hub is available
-            if (!$this->sentryHub instanceof HubInterface || !interface_exists(HubInterface::class)) {
+            // Verify a Sentry service is available
+            if (!$this->sentry instanceof SentryGateway) {
                 return;
             }
 
-            $this->sentryHub->configureScope(
+            $this->sentry->configureScope(
                 // @igor-ignore - Not shared worker service state.
                 callback: function (Scope $scope) use ($host, $userContext, $session): void {
                     try {
@@ -119,7 +124,7 @@ final class SentryRequestListener
                             $scope->setTag(key: 'environment', value: $this->environment);
                         }
 
-                        // The hub scope outlives the request in worker mode (FrankenPHP, RoadRunner): clear what a
+                        // The scope can outlive the request in worker mode (FrankenPHP, RoadRunner): clear what a
                         // previous request set, or errors of an anonymous request are attributed to the previous user.
                         if ($this->config['set_user_info'] ?? true) {
                             // Scope::setUser() MERGES into the existing user: clear first, or metadata of the previous

@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\Service;
 
+use Nowo\SentryBundle\Internal\SentryGateway;
 use Psr\Log\LoggerInterface;
 use Sentry\Breadcrumb;
 use Sentry\EventId;
+use Sentry\SentryBundle\Sentry;
 use Sentry\Severity;
 use Sentry\State\HubInterface;
 use Sentry\State\Scope;
@@ -32,16 +34,19 @@ use Throwable;
  */
 final class SentryErrorReporter implements ErrorReporterInterface
 {
+    private readonly ?SentryGateway $sentry;
+
     /**
      * Constructs the Sentry error reporter service.
      *
-     * @param HubInterface $sentryHub The Sentry hub instance for reporting errors
+     * @param HubInterface|Sentry|null $sentryHub The hub (sentry-symfony 5.x) or the Sentry service (6.x)
      * @param LoggerInterface|null $logger Optional logger for fallback error reporting
      */
     public function __construct(
-        private readonly ?HubInterface $sentryHub,
+        HubInterface|Sentry|null $sentryHub,
         private readonly ?LoggerInterface $logger = null
     ) {
+        $this->sentry = SentryGateway::from($sentryHub);
     }
 
     /**
@@ -63,19 +68,19 @@ final class SentryErrorReporter implements ErrorReporterInterface
         ?string $message = null
     ): bool {
         // Verify Sentry is available
-        if (!$this->sentryHub instanceof HubInterface) {
+        if (!$this->sentry instanceof SentryGateway) {
             return false;
         }
 
-        $hub = $this->sentryHub;
+        $sentry = $this->sentry;
 
         try {
             if ($context === [] && $message === null) {
-                $eventId = $hub->captureException($exception);
+                $eventId = $sentry->captureException($exception);
             } else {
                 // Per-call data lives in a temporary scope so it is not attached to later events
                 // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-                $eventId = $hub->withScope(static function (Scope $scope) use ($hub, $exception, $context, $message): ?EventId {
+                $eventId = $sentry->withScope(static function (Scope $scope) use ($sentry, $exception, $context, $message): ?EventId {
                     foreach ($context as $key => $value) {
                         $scope->setExtra((string) $key, $value);
                     }
@@ -84,7 +89,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
                         $scope->setExtra('custom_message', $message);
                     }
 
-                    return $hub->captureException($exception);
+                    return $sentry->captureException($exception);
                 });
             }
 
@@ -118,26 +123,26 @@ final class SentryErrorReporter implements ErrorReporterInterface
         array $context = []
     ): bool {
         // Verify Sentry is available
-        if (!$this->sentryHub instanceof HubInterface) {
+        if (!$this->sentry instanceof SentryGateway) {
             return false;
         }
 
-        $hub = $this->sentryHub;
+        $sentry = $this->sentry;
 
         try {
             $sentryLevel = $this->mapLogLevelToSentryLevel($level);
 
             if ($context === []) {
-                $eventId = $hub->captureMessage($message, $sentryLevel);
+                $eventId = $sentry->captureMessage($message, $sentryLevel);
             } else {
                 // Per-call data lives in a temporary scope so it is not attached to later events
                 // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-                $eventId = $hub->withScope(static function (Scope $scope) use ($hub, $message, $sentryLevel, $context): ?EventId {
+                $eventId = $sentry->withScope(static function (Scope $scope) use ($sentry, $message, $sentryLevel, $context): ?EventId {
                     foreach ($context as $key => $value) {
                         $scope->setExtra((string) $key, $value);
                     }
 
-                    return $hub->captureMessage($message, $sentryLevel);
+                    return $sentry->captureMessage($message, $sentryLevel);
                 });
             }
 
@@ -190,7 +195,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
         array $data = []
     ): bool {
         // Verify Sentry is available
-        if (!$this->sentryHub instanceof HubInterface) {
+        if (!$this->sentry instanceof SentryGateway) {
             return false;
         }
 
@@ -205,7 +210,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
             );
 
             // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-            $this->sentryHub->configureScope(static function ($scope) use ($breadcrumb): void {
+            $this->sentry->configureScope(static function (Scope $scope) use ($breadcrumb): void {
                 $scope->addBreadcrumb($breadcrumb);
             });
 
@@ -235,13 +240,13 @@ final class SentryErrorReporter implements ErrorReporterInterface
     public function setUser(array $userData): bool
     {
         // Verify Sentry is available
-        if (!$this->sentryHub instanceof HubInterface) {
+        if (!$this->sentry instanceof SentryGateway) {
             return false;
         }
 
         try {
             // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-            $this->sentryHub->configureScope(static function ($scope) use ($userData): void {
+            $this->sentry->configureScope(static function (Scope $scope) use ($userData): void {
                 $scope->setUser($userData);
             });
 
@@ -270,13 +275,13 @@ final class SentryErrorReporter implements ErrorReporterInterface
     public function setContext(array $context): bool
     {
         // Verify Sentry is available
-        if (!$this->sentryHub instanceof HubInterface) {
+        if (!$this->sentry instanceof SentryGateway) {
             return false;
         }
 
         try {
             // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-            $this->sentryHub->configureScope(static function ($scope) use ($context): void {
+            $this->sentry->configureScope(static function (Scope $scope) use ($context): void {
                 foreach ($context as $key => $value) {
                     $scope->setExtra((string) $key, $value);
                 }

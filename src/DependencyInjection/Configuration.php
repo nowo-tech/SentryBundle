@@ -59,7 +59,7 @@ class Configuration implements ConfigurationInterface
                         ->end()
                         ->booleanNode('send_user_identifier')
                             ->defaultNull()
-                            ->info('Send getUserIdentifier() (often an e-mail) as the Sentry user id/username. null = follow the Sentry option send_default_pii (false by default); false = never. Default provider only (1.12+)')
+                            ->info('Send getUserIdentifier() (often an e-mail) as the Sentry user id/username. null = follow the Sentry client: options.data_collection.user_info when data_collection is configured, else send_default_pii on sentry-symfony 5.x (not sent by default); false = never. Default provider only (1.12+)')
                         ->end()
                         ->scalarNode('user_id_hash_key')
                             ->defaultNull()

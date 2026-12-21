@@ -8,13 +8,12 @@ use Exception;
 use InvalidArgumentException;
 use LogicException;
 use Nowo\SentryBundle\Service\SentryErrorReporter;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Sentry\EventId;
 use Sentry\Severity;
-use Sentry\State\HubInterface;
-use Sentry\State\Scope;
 
 use function array_key_exists;
 
@@ -33,14 +32,14 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionSuccess(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->once())
                     ->method('setExtra')
                     ->with('custom_message', 'Custom message');
@@ -132,7 +131,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionHandlesSentryFailure(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
@@ -160,7 +159,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithoutLogger(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $exception = new RuntimeException('Test exception');
 
         $hub->expects($this->once())
@@ -178,15 +177,15 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithContext(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
         $context   = ['key1' => 'value1', 'key2' => 'value2'];
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->exactly(2))
                     ->method('setExtra')
                     ->willReturnSelf();
@@ -210,7 +209,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageSuccess(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $eventId = EventId::generate();
@@ -230,7 +229,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageHandlesSentryFailure(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
@@ -257,14 +256,14 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageWithContext(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $logger  = $this->createMock(LoggerInterface::class);
         $context = ['key1' => 'value1'];
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->once())
                     ->method('setExtra')
                     ->willReturnSelf();
@@ -287,12 +286,12 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureError(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('withScope')
-            ->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+            ->method(SentryApi::withScope())
+            ->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->once())
             ->method('captureMessage')
             ->willReturn(EventId::generate());
@@ -308,13 +307,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbSuccess(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
-        $scope  = $this->createMock(Scope::class);
+        $scope  = $this->createMock(SentryApi::scopeClass());
         $scope->method('addBreadcrumb')->willReturnSelf();
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willReturnCallback(static function (callable $callback) use ($scope): void {
                 $callback($scope);
             });
@@ -330,11 +329,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbHandlesSentryFailure(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Sentry error'));
 
         $logger->expects($this->once())
@@ -351,10 +350,10 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbWithVariousLevels(): void
     {
-        $scope = $this->createMock(Scope::class);
+        $scope = $this->createMock(SentryApi::scopeClass());
         $scope->method('addBreadcrumb')->willReturnSelf();
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('configureScope')->willReturnCallback(static function (callable $cb) use ($scope) {
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::configureScope())->willReturnCallback(static function (callable $cb) use ($scope) {
             $cb($scope);
         });
         $logger   = $this->createMock(LoggerInterface::class);
@@ -373,8 +372,8 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbWhenLoggerThrows(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('configureScope')->willThrowException(new RuntimeException('Sentry error'));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::configureScope())->willThrowException(new RuntimeException('Sentry error'));
 
         $logger = $this->createMock(LoggerInterface::class);
         $logger->expects($this->once())->method('error')->willThrowException(new RuntimeException('Logger error'));
@@ -390,14 +389,14 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetUserSuccess(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $logger   = $this->createMock(LoggerInterface::class);
         $userData = ['id' => '123', 'username' => 'testuser'];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(function ($callback) use ($userData) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->once())
                     ->method('setUser')
                     ->with($userData);
@@ -417,12 +416,12 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetUserHandlesSentryFailure(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $logger   = $this->createMock(LoggerInterface::class);
         $userData = ['id' => '123', 'email' => 'jane@example.com'];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Sentry error'));
 
         $logger->expects($this->once())
@@ -444,14 +443,14 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetContextSuccess(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $logger  = $this->createMock(LoggerInterface::class);
         $context = ['key1' => 'value1', 'key2' => 'value2'];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(function ($callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->exactly(2))
                     ->method('setExtra')
                     ->willReturnSelf();
@@ -471,12 +470,12 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetContextHandlesSentryFailure(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $logger  = $this->createMock(LoggerInterface::class);
         $context = ['key1' => 'value1', 'api_token' => 's3cr3t'];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Sentry error'));
 
         $logger->expects($this->once())
@@ -498,7 +497,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testMapLogLevelToSentryLevel(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $reporter = new SentryErrorReporter($hub, $logger);
@@ -521,7 +520,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testMapLogLevelToSentryLevelDefault(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $eventId = EventId::generate();
@@ -539,7 +538,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionReturnsFalseWhenEventIdIsNull(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
@@ -559,12 +558,12 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithoutContextAndMessage(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
         $hub->expects($this->never())
-            ->method('withScope');
+            ->method(SentryApi::withScope());
 
         $eventId = EventId::generate();
         $hub->expects($this->once())
@@ -583,12 +582,12 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionHandlesConfigureScopeFailure(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willThrowException(new RuntimeException('Scope error'));
 
         $logger->expects($this->once())
@@ -605,7 +604,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageReturnsFalseWhenEventIdIsNull(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
@@ -623,11 +622,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageWithoutContext(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->never())
-            ->method('withScope');
+            ->method(SentryApi::withScope());
 
         $hub->expects($this->once())
             ->method('captureMessage')
@@ -644,11 +643,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageHandlesConfigureScopeFailure(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willThrowException(new RuntimeException('Scope error'));
 
         $logger->expects($this->once())
@@ -665,13 +664,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbWithoutData(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
-        $scope  = $this->createMock(Scope::class);
+        $scope  = $this->createMock(SentryApi::scopeClass());
         $scope->method('addBreadcrumb')->willReturnSelf();
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willReturnCallback(static function (callable $callback) use ($scope): void {
                 $callback($scope);
             });
@@ -687,11 +686,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbHandlesConfigureScopeFailure(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Scope error'));
 
         $logger->expects($this->once())
@@ -708,13 +707,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetContextWithEmptyArray(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(function ($callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->never())
                     ->method('setExtra');
                 $callback($scope);
@@ -733,13 +732,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetUserWithEmptyArray(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(function ($callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->once())
                     ->method('setUser')
                     ->with([]);
@@ -759,11 +758,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetUserWithoutLogger(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $userData = ['id' => '123'];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Sentry error'));
 
         $reporter = new SentryErrorReporter($hub, null);
@@ -777,11 +776,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetContextWithoutLogger(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $context = ['key1' => 'value1'];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Sentry error'));
 
         $reporter = new SentryErrorReporter($hub, null);
@@ -795,10 +794,10 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbWithoutLogger(): void
     {
-        $hub = $this->createMock(HubInterface::class);
+        $hub = $this->createMock(SentryApi::serviceId());
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willThrowException(new RuntimeException('Sentry error'));
 
         $reporter = new SentryErrorReporter($hub, null);
@@ -812,7 +811,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testLogErrorHandlesLoggerFailure(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
@@ -836,11 +835,11 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageHandlesConfigureScopeFailureWithContext(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willThrowException(new RuntimeException('Scope error'));
 
         $hub->expects($this->never())
@@ -860,7 +859,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageWithCriticalLevel(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $eventId = EventId::generate();
@@ -880,14 +879,14 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithOnlyMessage(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->once())
                     ->method('setExtra')
                     ->with('custom_message', 'Only message');
@@ -911,15 +910,15 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithOnlyContext(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
         $context   = ['key' => 'value'];
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->once())
                     ->method('setExtra')
                     ->with('key', 'value');
@@ -943,15 +942,15 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithContextAndMessage(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
         $context   = ['key1' => 'value1', 'key2' => 'value2'];
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->exactly(3))
                     ->method('setExtra')
                     ->willReturnSelf();
@@ -975,7 +974,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionWithDifferentExceptionTypes(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $exceptions = [
@@ -986,7 +985,7 @@ class SentryErrorReporterTest extends TestCase
         ];
 
         foreach ($exceptions as $exception) {
-            $hub     = $this->createMock(HubInterface::class);
+            $hub     = $this->createMock(SentryApi::serviceId());
             $eventId = EventId::generate();
             $hub->expects($this->once())
                 ->method('captureException')
@@ -1005,13 +1004,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageWithAllSeverityLevels(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $levels = ['debug', 'info', 'warning', 'warn', 'error', 'fatal', 'critical'];
 
         foreach ($levels as $level) {
-            $hub     = $this->createMock(HubInterface::class);
+            $hub     = $this->createMock(SentryApi::serviceId());
             $eventId = EventId::generate();
             $hub->expects($this->once())
                 ->method('captureMessage')
@@ -1030,7 +1029,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetContextWithDifferentDataTypes(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $logger  = $this->createMock(LoggerInterface::class);
         $context = [
             'string'  => 'value',
@@ -1042,9 +1041,9 @@ class SentryErrorReporterTest extends TestCase
         ];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(function ($callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->exactly(6))
                     ->method('setExtra')
                     ->willReturnSelf();
@@ -1064,7 +1063,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testConstructorWithNullLogger(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $reporter = new SentryErrorReporter($hub, null);
 
         $this->assertInstanceOf(SentryErrorReporter::class, $reporter);
@@ -1075,7 +1074,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testConstructorWithLogger(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $logger   = $this->createMock(LoggerInterface::class);
         $reporter = new SentryErrorReporter($hub, $logger);
 
@@ -1087,7 +1086,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testConstructorWithEmptyConfig(): void
     {
-        $hub      = $this->createMock(HubInterface::class);
+        $hub      = $this->createMock(SentryApi::serviceId());
         $reporter = new SentryErrorReporter($hub, null);
 
         $this->assertInstanceOf(SentryErrorReporter::class, $reporter);
@@ -1098,7 +1097,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageWithEmptyString(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         $eventId = EventId::generate();
@@ -1118,13 +1117,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbWithEmptyMessage(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
-        $scope  = $this->createMock(Scope::class);
+        $scope  = $this->createMock(SentryApi::scopeClass());
         $scope->method('addBreadcrumb')->willReturnSelf();
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willReturnCallback(static function (callable $callback) use ($scope): void {
                 $callback($scope);
             });
@@ -1140,12 +1139,12 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureExceptionHandlesConfigureScopeFailureWhenAddingContext(): void
     {
-        $hub       = $this->createMock(HubInterface::class);
+        $hub       = $this->createMock(SentryApi::serviceId());
         $logger    = $this->createMock(LoggerInterface::class);
         $exception = new RuntimeException('Test exception');
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willThrowException(new RuntimeException('Scope error'));
 
         $hub->expects($this->never())
@@ -1165,7 +1164,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureMessageHandlesMapLogLevelFailure(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
 
         // This should not happen in practice, but we test the default case
@@ -1187,13 +1186,13 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testAddBreadcrumbHandlesMapLogLevelFailure(): void
     {
-        $hub    = $this->createMock(HubInterface::class);
+        $hub    = $this->createMock(SentryApi::serviceId());
         $logger = $this->createMock(LoggerInterface::class);
-        $scope  = $this->createMock(Scope::class);
+        $scope  = $this->createMock(SentryApi::scopeClass());
         $scope->method('addBreadcrumb')->willReturnSelf();
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willReturnCallback(static function (callable $callback) use ($scope): void {
                 $callback($scope);
             });
@@ -1210,7 +1209,7 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testSetContextWithNumericKeys(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $logger  = $this->createMock(LoggerInterface::class);
         $context = [
             0            => 'value0',
@@ -1219,9 +1218,9 @@ class SentryErrorReporterTest extends TestCase
         ];
 
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->with($this->callback(function ($callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->exactly(3))
                     ->method('setExtra')
                     ->willReturnSelf();
@@ -1241,14 +1240,14 @@ class SentryErrorReporterTest extends TestCase
      */
     public function testCaptureErrorPassesContextCorrectly(): void
     {
-        $hub     = $this->createMock(HubInterface::class);
+        $hub     = $this->createMock(SentryApi::serviceId());
         $logger  = $this->createMock(LoggerInterface::class);
         $context = ['key1' => 'value1', 'key2' => 'value2'];
 
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(function (callable $callback) {
-                $scope = $this->createMock(Scope::class);
+                $scope = $this->createMock(SentryApi::scopeClass());
                 $scope->expects($this->exactly(2))
                     ->method('setExtra')
                     ->willReturnSelf();

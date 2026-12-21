@@ -9,12 +9,10 @@ use Nowo\SentryBundle\Doctrine\DBAL\ReportedSqlExceptionRegistry;
 use Nowo\SentryBundle\Doctrine\DBAL\SqlExceptionHelper;
 use Nowo\SentryBundle\Doctrine\DBAL\SqlExceptionReporter;
 use Nowo\SentryBundle\Service\SentryErrorReporter;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Sentry\Event;
 use Sentry\EventId;
-use Sentry\State\HubInterface;
-use Sentry\State\Scope;
 
 /**
  * @author Héctor Franco Aceituno <hectorfranco@nowo.tech>
@@ -35,8 +33,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->once())
             ->method('captureException')
             ->with($exception)
@@ -65,8 +63,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->never())->method('captureException');
 
         $reporter = new SqlExceptionReporter(
@@ -91,8 +89,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->once())->method('captureException')->willReturn(EventId::generate());
 
         $registry = new ReportedSqlExceptionRegistry();
@@ -121,8 +119,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->once())->method('captureException')->willReturn(null);
 
         $registry = new ReportedSqlExceptionRegistry();
@@ -151,8 +149,8 @@ final class SqlExceptionReporterTest extends TestCase
         };
 
         $registry = new ReportedSqlExceptionRegistry();
-        $hub      = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub      = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->once())
             ->method('captureException')
             ->with($exception)
@@ -209,8 +207,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->never())->method('captureException');
 
         $reporter = new SqlExceptionReporter(
@@ -224,8 +222,8 @@ final class SqlExceptionReporterTest extends TestCase
 
     public function testSkipsNonSqlException(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->never())->method('captureException');
 
         $reporter = new SqlExceptionReporter(
@@ -250,8 +248,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->once())->method('captureException')->willReturn(EventId::generate());
 
         $reporter = new SqlExceptionReporter(
@@ -276,8 +274,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->never())->method('captureException');
 
         $reporter = new SqlExceptionReporter(
@@ -302,8 +300,8 @@ final class SqlExceptionReporterTest extends TestCase
             }
         };
 
-        $hub = $this->createMock(HubInterface::class);
-        $hub->method('withScope')->willReturnCallback(static fn (callable $callback): mixed => $callback(new Scope()));
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->method(SentryApi::withScope())->willReturnCallback(static fn (callable $callback): mixed => $callback(SentryApi::newScope()));
         $hub->expects($this->never())->method('captureException');
 
         $reporter = new SqlExceptionReporter(
@@ -329,13 +327,13 @@ final class SqlExceptionReporterTest extends TestCase
         };
 
         $capturedSql = null;
-        $hub         = $this->createMock(HubInterface::class);
+        $hub         = $this->createMock(SentryApi::serviceId());
         $hub->expects($this->once())
-            ->method('withScope')
+            ->method(SentryApi::withScope())
             ->willReturnCallback(static function (callable $callback) use (&$capturedSql): mixed {
-                $scope       = new Scope();
+                $scope       = SentryApi::newScope();
                 $result      = $callback($scope);
-                $capturedSql = $scope->applyToEvent(Event::createEvent())?->getExtra()['sql'] ?? null;
+                $capturedSql = SentryApi::extraOf($scope)['sql'] ?? null;
 
                 return $result;
             });

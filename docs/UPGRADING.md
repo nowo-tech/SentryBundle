@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.13.2](#to-1132)
 - [To 1.13.1](#to-1131)
 - [To 1.13.0](#to-1130)
 - [To 1.12.0](#to-1120)
@@ -45,6 +46,40 @@
 - [Need Help?](#need-help)
 
 ## Unreleased
+
+## To 1.13.2
+
+From **1.13.1**:
+
+```bash
+composer update nowo-tech/sentry-bundle
+```
+
+**On sentry-symfony 5.x** nothing changes and there is nothing to do.
+
+**On sentry-symfony 6.x** update as soon as possible: up to 1.13.1 the bundle reported nothing there, with no error (see
+the [changelog](CHANGELOG.md#unreleased)). After the update, clear the cache of every environment and check:
+
+1. Errors that were missing arrive in Sentry again: those reported through `nowo_sentry.error_reporter` and SQL errors
+   your code catches. Expect more events than before the update.
+2. **Review what user data is sent.** sentry-symfony 6 collects user info (IP address and user identifier) unless you
+   turn it off, and it does so itself, whatever this bundle is configured to send. If you set
+   `request_listener.set_user_info: false` (the production recipe does), also set:
+
+   ```yaml
+   sentry:
+       options:
+           data_collection:
+               user_info: false
+   ```
+
+3. `request_listener.send_user_identifier: null` sends the identifier only when you configure `data_collection` and its
+   `user_info` is on (it is unless you set it to `false`). Set `send_user_identifier: false` to never send it.
+4. A custom `user_context_provider` that returns a `segment` key still works, but sentry-php 5 has no user segment and
+   stores it as user metadata.
+
+If you create one of the bundle's services yourself on 6.x, pass it the `Sentry\SentryBundle\Sentry` service where you
+passed the hub.
 
 ## To 1.13.1
 

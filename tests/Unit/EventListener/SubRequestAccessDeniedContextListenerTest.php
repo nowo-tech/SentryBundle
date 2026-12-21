@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Nowo\SentryBundle\Tests\Unit\EventListener;
 
 use Nowo\SentryBundle\EventListener\SubRequestAccessDeniedContextListener;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Sentry\State\HubInterface;
-use Sentry\State\Scope;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -25,11 +24,11 @@ class SubRequestAccessDeniedContextListenerTest extends TestCase
 {
     public function testEnrichesScopeWhenSubRequestAccessDeniedBreaksParentPage(): void
     {
-        $hub = $this->createMock(HubInterface::class);
+        $hub = $this->createMock(SentryApi::serviceId());
         $hub->expects($this->once())
-            ->method('configureScope')
+            ->method(SentryApi::configureScope())
             ->willReturnCallback(static function (callable $callback): void {
-                $scope = new Scope();
+                $scope = SentryApi::newScope();
                 $callback($scope);
             });
 
@@ -54,8 +53,8 @@ class SubRequestAccessDeniedContextListenerTest extends TestCase
 
     public function testIgnoresPureMainRequestAccessDenied(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->expects($this->never())->method('configureScope');
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->expects($this->never())->method(SentryApi::configureScope());
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request());
@@ -76,8 +75,8 @@ class SubRequestAccessDeniedContextListenerTest extends TestCase
 
     public function testIgnoresIsolatedSubRequestAccessDenied(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->expects($this->never())->method('configureScope');
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->expects($this->never())->method(SentryApi::configureScope());
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request());
@@ -99,8 +98,8 @@ class SubRequestAccessDeniedContextListenerTest extends TestCase
 
     public function testDoesNothingWhenDisabled(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->expects($this->never())->method('configureScope');
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->expects($this->never())->method(SentryApi::configureScope());
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request());
@@ -134,8 +133,8 @@ class SubRequestAccessDeniedContextListenerTest extends TestCase
 
     public function testIgnoresRuntimeExceptionWithoutAccessDeniedInChain(): void
     {
-        $hub = $this->createMock(HubInterface::class);
-        $hub->expects($this->never())->method('configureScope');
+        $hub = $this->createMock(SentryApi::serviceId());
+        $hub->expects($this->never())->method(SentryApi::configureScope());
 
         $requestStack = new RequestStack();
         $requestStack->push(new Request());

@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\User;
 
+use Nowo\SentryBundle\Internal\SentryGateway;
 use Psr\Container\ContainerInterface;
 use SensitiveParameter;
-use Sentry\DataCollection\DataCollectionPolicy;
+use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Throwable;
 
-use function class_exists;
 use function hash;
 use function hash_hmac;
 use function is_string;
@@ -21,7 +21,8 @@ use function is_string;
  * which gives the same answer).
  *
  * - Identifier opt-in (`request_listener.send_user_identifier: true`, or `null` while the Sentry client collects user
- *   info: `data_collection.user_info: true` with sentry-php's data collection policy, else `send_default_pii: true`):
+ *   info: `data_collection.user_info`, else `send_default_pii: true` on sentry-symfony 5.x; on 6.x only when the host
+ *   configured `data_collection`, see SentryServicePass):
  *   `id` and `username` are `getUserIdentifier()`, the behaviour before 1.12.
  * - Otherwise only `id` is sent: the user's `getId()` when it returns a non-empty int, string or Stringable, else an
  *   HMAC-SHA-256 of `getUserIdentifier()`. The key is `request_listener.user_id_hash_key` when set, else a key derived
@@ -39,19 +40,22 @@ final class DefaultSentryUserContextProvider implements SentryUserContextProvide
     /** Domain separation label of the key derived from `kernel.secret`. */
     public const KEY_DERIVATION_LABEL = 'nowo_sentry.user_id.v1';
 
+    private readonly ?SentryGateway $sentry;
+
     /**
-     * @param HubInterface|null $sentryHub Read for the client's user-info policy when `$sendUserIdentifier` is null
+     * @param HubInterface|Sentry|null $sentryHub The hub (sentry-symfony 5.x) or the Sentry service (6.x), read for the client's user-info policy when `$sendUserIdentifier` is null
      * @param bool|null $sendUserIdentifier true = send the identifier, false = never, null = follow the Sentry client
      * @param string|null $userIdHashKey HMAC key of the hashed id (null or '' = key derived from `kernel.secret`)
      * @param ContainerInterface|null $parameters Parameter bag read for `kernel.secret` (lazily, per call)
      */
     public function __construct(
-        private readonly ?HubInterface $sentryHub = null,
+        HubInterface|Sentry|null $sentryHub = null,
         private readonly ?bool $sendUserIdentifier = null,
         #[SensitiveParameter]
         private readonly ?string $userIdHashKey = null,
         private readonly ?ContainerInterface $parameters = null,
     ) {
+        $this->sentry = SentryGateway::from($sentryHub);
     }
 
     /**
@@ -116,17 +120,8 @@ final class DefaultSentryUserContextProvider implements SentryUserContextProvide
             return $this->sendUserIdentifier;
         }
 
-        if (!$this->sentryHub instanceof HubInterface) {
-            return false;
-        }
-
         try {
-            // sentry/sentry 4.34+: `data_collection.user_info` wins over the legacy `send_default_pii`.
-            if (class_exists(DataCollectionPolicy::class)) {
-                return DataCollectionPolicy::fromHub($this->sentryHub)->shouldCollectUserInfo();
-            }
-
-            return $this->sentryHub->getClient()?->getOptions()->shouldSendDefaultPii() ?? false;
+            return $this->sentry?->collectsUserInfo() ?? false;
         } catch (Throwable) {
             return false;
         }

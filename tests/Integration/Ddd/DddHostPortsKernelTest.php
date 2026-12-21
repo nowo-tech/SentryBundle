@@ -8,11 +8,11 @@ use Nowo\SentryBundle\EventListener\SentryRequestListener;
 use Nowo\SentryBundle\Tests\Fixtures\Ports\IncidentReporter;
 use Nowo\SentryBundle\Tests\Fixtures\Ports\OpaqueIdProvider;
 use Nowo\SentryBundle\Tests\Kernel\PortsTestKernel;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use Nowo\SentryBundle\User\UserContextProviderInterface;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use RuntimeException;
-use Sentry\State\HubInterface;
 use Sentry\State\Scope;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -68,8 +68,8 @@ final class DddHostPortsKernelTest extends TestCase
         self::assertInstanceOf(SentryRequestListener::class, $listener);
         $provider = (new ReflectionProperty($listener, 'userContextProvider'))->getValue($listener);
         self::assertInstanceOf(OpaqueIdProvider::class, $provider, 'the host aliased only the new port: the listener uses it');
-        $hub = $container->get(HubInterface::class);
-        self::assertInstanceOf(HubInterface::class, $hub);
+        $hub = $container->get(SentryApi::serviceId());
+        self::assertInstanceOf(SentryApi::serviceId(), $hub);
 
         // No SecurityBundle in this kernel: a real Security over one token storage plays the firewall.
         $tokens   = new TokenStorage();
@@ -88,7 +88,7 @@ final class DddHostPortsKernelTest extends TestCase
             $worker->onKernelRequest(new RequestEvent($this->createStub(HttpKernelInterface::class), Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
 
             $seen = 'unset';
-            $hub->configureScope(static function (Scope $scope) use (&$seen): void {
+            SentryApi::scope($hub, static function (Scope $scope) use (&$seen): void {
                 $seen = $scope->getUser()?->getId();
             });
             self::assertSame($expected, $seen, 'request ' . $i);

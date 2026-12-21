@@ -68,7 +68,7 @@ nowo_sentry:
         set_domain_tag: true            # Set domain tag in Sentry scope
         set_environment_tag: true       # Set environment tag in Sentry scope
         set_user_info: true             # Set user information in Sentry scope
-        send_user_identifier: null  # 1.12+: null = follow sentry send_default_pii; the e-mail is not sent by default
+        send_user_identifier: null  # 1.12+: null = follow the Sentry client; the e-mail is not sent by default
         set_session_id: true            # Set session ID in Sentry scope extra data
         priority: 0                      # Event listener priority
 ```
@@ -101,8 +101,9 @@ nowo_sentry:
 - **`send_user_identifier`** (boolean or `null`, default: `null`; 1.12+)
   - `true`: the default provider sends `getUserIdentifier()` (often an e-mail) as `id` and `username` (pre-1.12).
   - `false`: never sends the identifier.
-  - `null`: follows the Sentry client's user-info policy: `data_collection.user_info` (sentry-php 4.34+), else
-    `send_default_pii` (`false` unless you enabled it).
+  - `null`: follows the Sentry client's user-info policy: `data_collection.user_info` when you configure
+    `sentry.options.data_collection`, else `send_default_pii` on sentry-symfony 5.x (`false` unless you enabled it) and
+    `false` on 6.x, whose own default collects user info.
   - Otherwise the default provider sends only `id`: the user's `getId()`, or an HMAC of the identifier. If `getId()`
     is itself personal data (e-mail, national id), implement `user_context_provider`.
 

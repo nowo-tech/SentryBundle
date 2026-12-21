@@ -91,7 +91,19 @@ Configure scrubbing in the host application's `config/packages/sentry.yaml` (off
 sentry:
     options:
         before_send: 'sentry.callback.before_send'
-        send_default_pii: false
+        send_default_pii: false # sentry-symfony 5.x; removed in 6.x, where data_collection replaces it
+```
+
+With sentry-symfony 6.x, remove `send_default_pii` and turn the collection off explicitly, because user info (IP address
+and user identifier), cookies and headers are collected by default:
+
+```yaml
+sentry:
+    options:
+        before_send: 'sentry.callback.before_send'
+        data_collection:
+            user_info: false
+            cookies: { mode: off }
 ```
 
 Example callback service to strip cookies and headers from events:

@@ -49,6 +49,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+sentry-symfony 6 is really supported. Before, the bundle could be installed with it but reported nothing. See
+[UPGRADING](UPGRADING.md#to-1132).
+
+### Fixed
+
+- **sentry-symfony 6.x: the bundle silently reported nothing** (affected: every version that allows `^6.0`, up to
+  1.13.1, once sentry-symfony 6.0.0 is installed; 5.10 to 5.18 are not affected). sentry-symfony 6 removes
+  `Sentry\State\HubInterface`; the bundle's optional reference to it became `null` without an error, so
+  `SentryErrorReporter` returned `false` and sent nothing (caught SQL errors included), and the request listener and the
+  sub-request access denied listener set no tags, user or context. The services now use the Sentry service that is
+  registered: the hub on 5.x, `Sentry\SentryBundle\Sentry` on 6.x (`SentryServicePass`, `Internal\SentryGateway`).
+- **sentry-symfony 6.x: `request_listener.send_user_identifier: false` was not applied**, because the listener did
+  nothing. sentry-symfony 6 collects user info by default, so its own listener could send the user identifier (often an
+  e-mail). The bundle's user data replaces it again, as on 5.x.
+
+### Changed
+
+- With sentry-symfony 6, `request_listener.send_user_identifier: null` follows `sentry.options.data_collection.user_info`
+  only when the host configures `data_collection`: the new SDK default never makes the bundle send the identifier.
+- The constructors of `SentryErrorReporter`, `SentryRequestListener`, `SubRequestAccessDeniedContextListener` and
+  `DefaultSentryUserContextProvider` accept the hub or the `Sentry` service. Same parameter names and positions.
+
+### CI
+
+- New `Sentry SDK` cells run the suite on sentry-symfony 5.10.0, `^5.18` and `^6.0`, in light mode too.
+
 ## [1.13.1] - 2026-12-13
 
 ### Changed

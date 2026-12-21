@@ -4,12 +4,11 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\Tests\Unit\User;
 
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use Nowo\SentryBundle\User\DefaultSentryUserContextProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Sentry\ClientBuilder;
-use Sentry\State\Hub;
-use Sentry\State\HubInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 
 use function hash;
@@ -82,10 +81,10 @@ final class DefaultSentryUserContextProviderTest extends TestCase
     public function testDataCollectionUserInfoFalseWinsOverSendDefaultPii(): void
     {
         $user = new IdUser(42, 'alice@example.com');
-        $hub  = new Hub(ClientBuilder::create(['send_default_pii' => true, 'data_collection' => ['user_info' => false]])->getClient());
+        $hub  = SentryApi::newService(ClientBuilder::create((SentryApi::hasHub() ? ['send_default_pii' => true] : []) + ['data_collection' => ['user_info' => false]])->getClient());
         self::assertSame(['id' => '42'], (new DefaultSentryUserContextProvider($hub))->getUserContext($user));
 
-        $hub = new Hub(ClientBuilder::create(['data_collection' => ['user_info' => true]])->getClient());
+        $hub = SentryApi::newService(ClientBuilder::create(['data_collection' => ['user_info' => true]])->getClient());
         self::assertSame(['id' => 'alice@example.com', 'username' => 'alice@example.com'], (new DefaultSentryUserContextProvider($hub))->getUserContext($user));
     }
 
@@ -106,18 +105,18 @@ final class DefaultSentryUserContextProviderTest extends TestCase
     {
         $user = new IdUser(42, 'alice@example.com');
 
-        $pii = new Hub(ClientBuilder::create(['send_default_pii' => true])->getClient());
+        $pii = SentryApi::newService(SentryApi::client(true));
         self::assertSame(['id' => 'alice@example.com', 'username' => 'alice@example.com'], (new DefaultSentryUserContextProvider($pii))->getUserContext($user));
 
-        $noPii = new Hub(ClientBuilder::create([])->getClient());
+        $noPii = SentryApi::newService(SentryApi::client(false));
         self::assertSame(['id' => '42'], (new DefaultSentryUserContextProvider($noPii))->getUserContext($user));
 
         // Explicit false wins over send_default_pii: true.
         self::assertSame(['id' => '42'], (new DefaultSentryUserContextProvider($pii, false))->getUserContext($user));
 
         // No client on the hub, or a hub that throws: no identifier.
-        self::assertSame(['id' => '42'], (new DefaultSentryUserContextProvider(new Hub()))->getUserContext($user));
-        $broken = $this->createMock(HubInterface::class);
+        self::assertSame(['id' => '42'], (new DefaultSentryUserContextProvider(SentryApi::newService()))->getUserContext($user));
+        $broken = $this->createMock(SentryApi::serviceId());
         $broken->method('getClient')->willThrowException(new RuntimeException('boom'));
         self::assertSame(['id' => '42'], (new DefaultSentryUserContextProvider($broken))->getUserContext($user));
     }

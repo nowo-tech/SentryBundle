@@ -38,6 +38,8 @@ This file proves that **every production source artifact** under `src/` is refer
 | `User/DefaultSentryUserContextProvider.php` | Default provider: `getId()` or HMAC of the identifier unless identifier opt-in | FR-USER-001 |
 | `User/UserRef.php` | Framework-free reference to the authenticated user (1.13) | FR-USER-001 |
 | `User/UserRefFactory.php` | Builds `UserRef` from a security user | FR-USER-001 |
+| `DependencyInjection/Compiler/SentryServicePass.php` | Wires the hub (sentry-symfony 5.x) or the `Sentry` service (6.x); keeps the identifier opt-in | FR-DI-001, FR-USER-001 |
+| `Internal/SentryGateway.php` | The SDK calls of the bundle on either SDK generation | FR-BUNDLE-001 |
 | `Internal/HiddenValues.php` | Keeps the user identifier / object of `UserRef` out of dumps | FR-USER-001 |
 
 ## Symfony config (`src/Resources/config/`)
@@ -57,9 +59,9 @@ This file proves that **every production source artifact** under `src/` is refer
 
 | Category | Files | Mapped |
 | --- | ---: | ---: |
-| PHP classes (`src/**/*.php`) | 29 | 29 |
+| PHP classes (`src/**/*.php`) | 31 | 31 |
 | Symfony config (`src/Resources/config/`) | 2 | 2 |
-| **Total production sources** | **31** | **31** |
+| **Total production sources** | **33** | **33** |
 
 ## Demo traceability (illustrative, not Packagist contract)
 
