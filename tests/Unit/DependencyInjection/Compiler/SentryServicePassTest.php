@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\Tests\Unit\DependencyInjection\Compiler;
 
+use Composer\InstalledVersions;
+use LogicException;
 use Nowo\SentryBundle\DependencyInjection\Compiler\SentryServicePass;
 use Nowo\SentryBundle\DependencyInjection\NowoSentryExtension;
 use Nowo\SentryBundle\EventListener\SentryRequestListener;
@@ -12,12 +14,16 @@ use Nowo\SentryBundle\Service\SentryErrorReporter;
 use Nowo\SentryBundle\User\DefaultSentryUserContextProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Sentry\SentryBundle\DependencyInjection\SentryExtension;
 use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
 use stdClass;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
+
+use function implode;
 
 /**
  * The bundle's services get the Sentry service that is registered: the hub (sentry-symfony 5.x) or `Sentry` (6.x).
@@ -57,38 +63,6 @@ final class SentryServicePassTest extends TestCase
         }
     }
 
-    /**
-     * @return iterable<string, array{string, array<string, mixed>|null, bool|null, bool|null}>
-     */
-    public static function identifierPolicies(): iterable
-    {
-        $explicit = ['data_collection' => ['user_info' => true]];
-        yield '6.x, SDK defaults: not sent' => [Sentry::class, ['dsn' => null], null, false];
-        yield '6.x, options unknown: not sent' => [Sentry::class, null, null, false];
-        yield '6.x, data_collection configured: follows the client' => [Sentry::class, $explicit, null, null];
-        yield '6.x, explicit opt-in kept' => [Sentry::class, [], true, true];
-        yield '6.x, explicit opt-out kept' => [Sentry::class, $explicit, false, false];
-        yield '5.x: follows the client' => [HubInterface::class, [], null, null];
-    }
-
-    /**
-     * @param array<string, mixed>|null $options
-     */
-    #[DataProvider('identifierPolicies')]
-    public function testTheIdentifierIsNeverSentBecauseOfTheSdkDefault(string $registered, ?array $options, ?bool $configured, ?bool $expected): void
-    {
-        $container = new ContainerBuilder();
-        $container->setDefinition($registered, new Definition(stdClass::class));
-        if ($options !== null) {
-            $container->setDefinition('sentry.client.options', new Definition(stdClass::class, [$options]));
-        }
-        (new NowoSentryExtension())->load([['request_listener' => ['send_user_identifier' => $configured]]], $container);
-
-        (new SentryServicePass())->process($container);
-
-        self::assertSame($expected, $container->getDefinition(DefaultSentryUserContextProvider::class)->getArgument('$sendUserIdentifier'));
-    }
-
     public function testHostDefinitionsOfTheseClassesGetItAndExplicitChoicesAreKept(): void
     {
         $container = new ContainerBuilder();
@@ -108,5 +82,92 @@ final class SentryServicePassTest extends TestCase
         self::assertNull($container->getDefinition('host.null')->getArgument('$sentryHub'));
         self::assertSame([], $container->getDefinition('host.manual')->getArguments());
         self::assertSame([], $container->getDefinition('host.other')->getArguments());
+    }
+
+    #[DataProvider('sentryServices')]
+    public function testFactoriesOfTheHostAreLeftAlone(string $service): void
+    {
+        $container = $this->container($service);
+        $container->setDefinition('host.factory', (new Definition(SentryErrorReporter::class))->setAutowired(true)->setFactory([new Reference('host.maker'), 'make']));
+
+        (new SentryServicePass())->process($container);
+
+        self::assertSame([], $container->getDefinition('host.factory')->getArguments());
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function sentryServices(): iterable
+    {
+        yield 'sentry-symfony 5.x' => [HubInterface::class];
+        yield 'sentry-symfony 6.x' => [Sentry::class];
+    }
+
+    public function testAClassGivenAsAParameterIsRecognised(): void
+    {
+        $container = $this->container(HubInterface::class);
+        $container->setParameter('app.reporter_class', SentryErrorReporter::class);
+        $container->setDefinition('host.reporter', (new Definition('%app.reporter_class%'))->setAutowired(true));
+
+        (new SentryServicePass())->process($container);
+
+        self::assertSame(HubInterface::class, (string) $container->getDefinition('host.reporter')->getArgument('$sentryHub'));
+    }
+
+    public function testAnAliasForTheArgumentNameWinsAsWithAutowiring(): void
+    {
+        $container = $this->container(HubInterface::class);
+        $container->setAlias(HubInterface::class . ' $sentryHub', 'host.sentry');
+        $container->setDefinition('host.sentry', new Definition(stdClass::class));
+        $container->setDefinition('host.reporter', (new Definition(SentryErrorReporter::class))->setAutowired(true));
+
+        (new SentryServicePass())->process($container);
+
+        self::assertSame(HubInterface::class . ' $sentryHub', (string) $container->getDefinition('host.reporter')->getArgument('$sentryHub'));
+    }
+
+    public function testChildDefinitionsKeepWhatTheirParentDecides(): void
+    {
+        $container = $this->container(Sentry::class);
+        $container->setDefinition('host.parent', (new Definition(SentryErrorReporter::class, [new Reference('host.sentry')]))->setAbstract(true));
+        $container->setDefinition('host.child', (new ChildDefinition('host.parent'))->setAutowired(true));
+        $container->setDefinition('host.open_parent', (new Definition(SentryErrorReporter::class))->setAbstract(true));
+        $container->setDefinition('host.open_child', (new ChildDefinition('host.open_parent'))->setAutowired(true));
+        $container->setDefinition('host.replacing_child', (new ChildDefinition('host.parent'))->replaceArgument(0, new Reference(HubInterface::class)));
+
+        (new SentryServicePass())->process($container);
+
+        self::assertSame([], $container->getDefinition('host.child')->getArguments());
+        self::assertSame(Sentry::class, (string) $container->getDefinition('host.open_child')->getArgument('$sentryHub'));
+        self::assertSame(Sentry::class, (string) $container->getDefinition('host.replacing_child')->getArguments()['index_0']);
+    }
+
+    public function testSentryBundleWithoutAKnownSentryServiceFailsTheBuild(): void
+    {
+        $container = new ContainerBuilder();
+        $container->registerExtension(new SentryExtension());
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('Installed sentry/sentry-symfony: ' . InstalledVersions::getPrettyVersion('sentry/sentry-symfony'));
+        (new SentryServicePass())->process($container);
+    }
+
+    public function testWithoutSentryBundleTheContainerLogSaysNothingIsReported(): void
+    {
+        $container = new ContainerBuilder();
+        (new NowoSentryExtension())->load([], $container);
+
+        (new SentryServicePass())->process($container);
+
+        self::assertStringContainsString('NowoSentryBundle reports nothing to Sentry', implode("\n", $container->getCompiler()->getLog()));
+    }
+
+    private function container(string $service): ContainerBuilder
+    {
+        $container = new ContainerBuilder();
+        $container->setDefinition($service, new Definition(stdClass::class));
+
+        return $container;
     }
 }

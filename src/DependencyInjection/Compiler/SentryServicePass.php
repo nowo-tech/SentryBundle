@@ -4,31 +4,35 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\DependencyInjection\Compiler;
 
+use Composer\InstalledVersions;
+use LogicException;
 use Nowo\SentryBundle\EventListener\SentryRequestListener;
 use Nowo\SentryBundle\EventListener\SubRequestAccessDeniedContextListener;
 use Nowo\SentryBundle\Service\SentryErrorReporter;
 use Nowo\SentryBundle\User\DefaultSentryUserContextProvider;
 use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
+use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Reference;
 
 use function array_key_exists;
+use function class_exists;
 use function in_array;
-use function is_array;
+use function sprintf;
 
 /**
  * Gives the bundle's services the Sentry service that the installed sentry-symfony registers (since 1.13.2):
  * `Sentry\State\HubInterface` (5.x) or `Sentry\SentryBundle\Sentry` (6.x, which removed the hub).
  *
  * Without it the optional hub reference of `services.yaml` resolves to null on 6.x and the bundle reports nothing, with
- * no error. An autowired definition of one of these classes made by the host gets the service too: autowiring cannot
- * choose between the two types of the constructor. An argument the host set to anything else is kept.
+ * no error. A definition of one of these classes made by the host keeps the wiring it had when the constructor took only
+ * the hub: autowiring and a binding by type no longer match the two types of the constructor, so the pass resolves them
+ * here. An argument, a binding by name or a factory of the host is never replaced.
  *
- * It also keeps the privacy default of `request_listener.send_user_identifier: null` on 6.x, where the client collects
- * user info unless told otherwise: the identifier (often an e-mail) is sent only when the host configured
- * `sentry.options.data_collection`, as on 5.x, never because of the new SDK default.
+ * SentryBundle registered without either service (e.g. renamed by a later version) fails the build.
  */
 final class SentryServicePass implements CompilerPassInterface
 {
@@ -39,64 +43,120 @@ final class SentryServicePass implements CompilerPassInterface
         DefaultSentryUserContextProvider::class,
     ];
 
-    private const OPTIONS_ID = 'sentry.client.options';
+    private const ARGUMENT = '$sentryHub';
 
+    /**
+     * @throws LogicException When SentryBundle is registered but its Sentry service is unknown to this bundle
+     */
     public function process(ContainerBuilder $container): void
     {
-        $service = null;
-        foreach ([HubInterface::class, Sentry::class] as $id) {
-            if ($container->has($id)) {
-                $service = $id;
-                break;
-            }
-        }
+        $service = self::sentryService($container);
         if ($service === null) {
+            if ($container->hasExtension('sentry')) {
+                throw new LogicException(sprintf('NowoSentryBundle would report nothing: SentryBundle is registered but neither "%s" (sentry-symfony 5.x) nor "%s" (6.x) is a service. Installed sentry/sentry-symfony: %s. Install a version supported by nowo-tech/sentry-bundle.', HubInterface::class, Sentry::class, $this->installedVersion()));
+            }
+            $container->log($this, 'SentryBundle is not registered: NowoSentryBundle reports nothing to Sentry. Register Sentry\SentryBundle\SentryBundle.');
+
             return;
         }
 
         foreach ($container->getDefinitions() as $id => $definition) {
-            if (!in_array($definition->getClass() ?? $id, self::CLASSES, true)) {
+            if ($definition->getFactory() === null && in_array($this->serviceClass($container, $definition, $id), self::CLASSES, true)) {
+                $this->wire($container, $definition, $service);
+            }
+        }
+    }
+
+    /**
+     * The id of the Sentry service of the installed sentry-symfony, null when there is none.
+     *
+     * @return class-string|null
+     */
+    public static function sentryService(ContainerBuilder $container): ?string
+    {
+        foreach ([HubInterface::class, Sentry::class] as $id) {
+            if ($container->has($id)) {
+                return $id;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param class-string $service
+     */
+    private function wire(ContainerBuilder $container, Definition $definition, string $service): void
+    {
+        $arguments = $definition->getArguments();
+        foreach ([0, 'index_0', self::ARGUMENT] as $key) {
+            if (!array_key_exists($key, $arguments)) {
                 continue;
             }
-
-            $arguments = $definition->getArguments();
-            $key       = array_key_exists(0, $arguments) ? 0 : '$sentryHub';
-            $current   = $arguments[$key] ?? null;
-            $missing   = !array_key_exists($key, $arguments) && $definition->isAutowired();
-
-            if ($missing || ($current instanceof Reference && (string) $current === HubInterface::class)) {
+            if ($arguments[$key] instanceof Reference && (string) $arguments[$key] === HubInterface::class) {
                 // @igor-ignore - Container compile-time DI mutation; not runtime worker state.
-                $definition->setArgument($key, new Reference($service));
+                $definition->setArgument($key, new Reference($service, $arguments[$key]->getInvalidBehavior()));
             }
-        }
 
-        if ($service === Sentry::class && !$this->configuresDataCollection($container)) {
-            $this->neverSendTheIdentifierByDefault($container);
-        }
-    }
-
-    private function configuresDataCollection(ContainerBuilder $container): bool
-    {
-        if (!$container->hasDefinition(self::OPTIONS_ID)) {
-            return false;
-        }
-
-        $options = $container->getDefinition(self::OPTIONS_ID)->getArguments()[0] ?? null;
-
-        return is_array($options) && isset($options['data_collection']);
-    }
-
-    private function neverSendTheIdentifierByDefault(ContainerBuilder $container): void
-    {
-        if (!$container->hasDefinition(DefaultSentryUserContextProvider::class)) {
             return;
         }
 
-        $provider  = $container->getDefinition(DefaultSentryUserContextProvider::class);
-        $arguments = $provider->getArguments();
-        if (array_key_exists('$sendUserIdentifier', $arguments) && $arguments['$sendUserIdentifier'] === null) {
-            // @igor-ignore - Container compile-time DI mutation; not runtime worker state.
-            $provider->setArgument('$sendUserIdentifier', false);
+        $bindings = $definition->getBindings();
+        if (array_key_exists(self::ARGUMENT, $bindings)) {
+            return;
         }
+        foreach ([HubInterface::class, Sentry::class] as $type) {
+            $binding = $bindings[$type . ' ' . self::ARGUMENT] ?? $bindings[$type] ?? null;
+            if ($binding !== null) {
+                // The same binding under the argument's name: the constructor's union type does not match it.
+                // @igor-ignore - Container compile-time DI mutation; not runtime worker state.
+                $definition->setBindings($bindings + [self::ARGUMENT => $binding]);
+
+                return;
+            }
+        }
+
+        if (!$definition->isAutowired() || $this->parentDecides($container, $definition)) {
+            return;
+        }
+
+        // As autowiring does: an alias for the argument's name first.
+        $named = $service . ' ' . self::ARGUMENT;
+        // @igor-ignore - Container compile-time DI mutation; not runtime worker state.
+        $definition->setArgument(self::ARGUMENT, new Reference($container->has($named) ? $named : $service));
+    }
+
+    /**
+     * Whether the argument or the factory comes from a parent definition of the host.
+     */
+    private function parentDecides(ContainerBuilder $container, Definition $definition): bool
+    {
+        while ($definition instanceof ChildDefinition && $container->has($definition->getParent())) {
+            $definition = $container->findDefinition($definition->getParent());
+            $arguments  = $definition->getArguments();
+            if ($definition->getFactory() !== null || array_key_exists(0, $arguments) || array_key_exists('index_0', $arguments) || array_key_exists(self::ARGUMENT, $arguments)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The class of a definition: its own, its parent's, or its id. */
+    private function serviceClass(ContainerBuilder $container, Definition $definition, string $id): mixed
+    {
+        while ($definition->getClass() === null && $definition instanceof ChildDefinition && $container->has($definition->getParent())) {
+            $id         = $definition->getParent();
+            $definition = $container->findDefinition($id);
+        }
+
+        return $container->getParameterBag()->resolveValue($definition->getClass() ?? $id);
+    }
+
+    private function installedVersion(): string
+    {
+        return class_exists(InstalledVersions::class) && InstalledVersions::isInstalled('sentry/sentry-symfony')
+            ? (string) InstalledVersions::getPrettyVersion('sentry/sentry-symfony')
+            : 'unknown';
     }
 }

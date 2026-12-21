@@ -80,6 +80,9 @@ when@prod:
             set_session_id: false
 ```
 
+With sentry-symfony 6.x, `set_user_info: false` also turns off the SDK's own collection of user info (identifier,
+impersonating user, IP address), unless you set `sentry.options.data_collection.user_info` yourself.
+
 Enable `set_user_info` / `set_session_id` in production only after an explicit privacy review. Prefer host-app `before_send` scrubbing for cookies/headers (see below) and Sentry project server-side scrubbing rules.
 
 
@@ -94,8 +97,8 @@ sentry:
         send_default_pii: false # sentry-symfony 5.x; removed in 6.x, where data_collection replaces it
 ```
 
-With sentry-symfony 6.x, remove `send_default_pii` and turn the collection off explicitly, because user info (IP address
-and user identifier), cookies and headers are collected by default:
+With sentry-symfony 6.x, remove `send_default_pii` and choose what is collected. Cookies, headers and request bodies are
+collected by default, with the values of sensitive names filtered:
 
 ```yaml
 sentry:
@@ -104,7 +107,11 @@ sentry:
         data_collection:
             user_info: false
             cookies: { mode: off }
+            http_bodies: []
 ```
+
+`user_info: false` does not cover request bodies: an event of a login request contains the submitted form, with the user
+name (often an e-mail) in clear and the password filtered. `http_bodies: []` leaves every body out.
 
 Example callback service to strip cookies and headers from events:
 
@@ -116,11 +123,9 @@ final class SentryBeforeSendCallback
 {
     public function __invoke(Event $event, ?EventHint $hint): ?Event
     {
-        $request = $event->getRequest();
-        if ($request !== null) {
-            $request->setHeaders([]);
-            $request->setCookies([]);
-        }
+        $request = $event->getRequest(); // an array
+        unset($request['headers'], $request['cookies']);
+        $event->setRequest($request);
 
         return $event;
     }

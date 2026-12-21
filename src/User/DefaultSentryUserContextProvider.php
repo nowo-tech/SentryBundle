@@ -22,7 +22,7 @@ use function is_string;
  *
  * - Identifier opt-in (`request_listener.send_user_identifier: true`, or `null` while the Sentry client collects user
  *   info: `data_collection.user_info`, else `send_default_pii: true` on sentry-symfony 5.x; on 6.x only when the host
- *   configured `data_collection`, see SentryServicePass):
+ *   configured `data_collection`, see SentryUserInfoPass):
  *   `id` and `username` are `getUserIdentifier()`, the behaviour before 1.12.
  * - Otherwise only `id` is sent: the user's `getId()` when it returns a non-empty int, string or Stringable, else an
  *   HMAC-SHA-256 of `getUserIdentifier()`. The key is `request_listener.user_id_hash_key` when set, else a key derived

@@ -55,31 +55,32 @@ From **1.13.1**:
 composer update nowo-tech/sentry-bundle
 ```
 
-**On sentry-symfony 5.x** nothing changes and there is nothing to do.
+**On sentry-symfony 5.x** the events sent do not change and there is nothing to do.
 
 **On sentry-symfony 6.x** update as soon as possible: up to 1.13.1 the bundle reported nothing there, with no error (see
 the [changelog](CHANGELOG.md#unreleased)). After the update, clear the cache of every environment and check:
 
 1. Errors that were missing arrive in Sentry again: those reported through `nowo_sentry.error_reporter` and SQL errors
    your code catches. Expect more events than before the update.
-2. **Review what user data is sent.** sentry-symfony 6 collects user info (IP address and user identifier) unless you
-   turn it off, and it does so itself, whatever this bundle is configured to send. If you set
-   `request_listener.set_user_info: false` (the production recipe does), also set:
-
-   ```yaml
-   sentry:
-       options:
-           data_collection:
-               user_info: false
-   ```
-
-3. `request_listener.send_user_identifier: null` sends the identifier only when you configure `data_collection` and its
-   `user_info` is on (it is unless you set it to `false`). Set `send_user_identifier: false` to never send it.
+2. **Review the events received since you installed sentry-symfony 6.** With earlier versions of this bundle, they can
+   contain the identifier of the logged-in user (often an e-mail), the one of an impersonating user and the IP address,
+   whatever `set_user_info` and `send_user_identifier` said. Delete the user data that should not be there.
+3. **Check what is sent from now on.** This bundle turns `sentry.options.data_collection.user_info` off unless you set it
+   yourself, when `set_user_info` is `false`, `send_user_identifier` is `false`, or `data_collection` is not configured.
+   - If you want sentry-symfony to collect user info, set `user_info: true`. Your value is always kept; if it contradicts
+     one of those two settings, building the container triggers a notice.
+   - If you configure another key of `data_collection` but not `user_info`, and neither setting is `false`, the SDK
+     default applies: user info is collected and `send_user_identifier: null` sends the identifier.
+   - The body of a login request, with the submitted user name, is not user info: see
+     [SECURITY](SECURITY.md#scrubbing-sensitive-data-before_send).
 4. A custom `user_context_provider` that returns a `segment` key still works, but sentry-php 5 has no user segment and
    stores it as user metadata.
 
 If you create one of the bundle's services yourself on 6.x, pass it the `Sentry\SentryBundle\Sentry` service where you
 passed the hub.
+
+If the build fails with "NowoSentryBundle would report nothing", SentryBundle is registered but this bundle does not know
+its Sentry service: install a sentry-symfony version that `composer.json` allows.
 
 ## To 1.13.1
 

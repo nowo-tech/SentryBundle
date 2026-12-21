@@ -60,16 +60,32 @@ sentry-symfony 6 is really supported. Before, the bundle could be installed with
   `SentryErrorReporter` returned `false` and sent nothing (caught SQL errors included), and the request listener and the
   sub-request access denied listener set no tags, user or context. The services now use the Sentry service that is
   registered: the hub on 5.x, `Sentry\SentryBundle\Sentry` on 6.x (`SentryServicePass`, `Internal\SentryGateway`).
-- **sentry-symfony 6.x: `request_listener.send_user_identifier: false` was not applied**, because the listener did
-  nothing. sentry-symfony 6 collects user info by default, so its own listener could send the user identifier (often an
-  e-mail). The bundle's user data replaces it again, as on 5.x.
+- **sentry-symfony 6.x: events contained user data that the bundle's settings exclude.** sentry-symfony 6 collects user
+  info by default, so its own listeners send the identifier of the logged-in user (often an e-mail), the one of an
+  impersonating user and the IP address, also with the bundle's defaults, `send_user_identifier: false` or
+  `set_user_info: false`. The bundle now sets `sentry.options.data_collection.user_info: false` when the container is
+  built, if the host did not set `user_info` and one of these holds: `set_user_info` is false, `send_user_identifier` is
+  false, or `data_collection` is not configured (`SentryUserInfoPass`). A value set by the host is kept. Hosts already on
+  sentry-symfony 6: see [UPGRADING](UPGRADING.md#to-1132) to review the events received since then.
 
 ### Changed
 
 - With sentry-symfony 6, `request_listener.send_user_identifier: null` follows `sentry.options.data_collection.user_info`
   only when the host configures `data_collection`: the new SDK default never makes the bundle send the identifier.
 - The constructors of `SentryErrorReporter`, `SentryRequestListener`, `SubRequestAccessDeniedContextListener` and
-  `DefaultSentryUserContextProvider` accept the hub or the `Sentry` service. Same parameter names and positions.
+  `DefaultSentryUserContextProvider` accept the hub or the `Sentry` service. Same parameter names and positions. Host
+  definitions of these classes keep working when they are autowired, bound by name or by type, built by a factory, or
+  declare the class as a container parameter.
+- If SentryBundle is registered but its Sentry service is not one this bundle knows, the container build fails instead of
+  silently reporting nothing. If SentryBundle is not registered, the container build log says so.
+- With sentry-symfony 6, an explicit `data_collection.user_info: true` together with `set_user_info: false` or
+  `send_user_identifier: false` triggers a build-time notice (in the container build log and deprecation log).
+- Dependency updates (2026-12) and the code/test fixes the new tool versions require; no runtime change.
+
+### Documentation
+
+- SECURITY: what `user_info` does not cover (the submitted login form) and a corrected `before_send` example (the request
+  of an event is an array).
 
 ### CI
 
@@ -79,7 +95,6 @@ sentry-symfony 6 is really supported. Before, the bundle could be installed with
 
 ### Changed
 
-- Dependency updates (2026-12) and the code/test fixes the new tool versions require; no runtime change.
 - PHP 8.6 and Symfony 8.2 support in CI (both stable, no allowed failures): `composer.json` allows PHP below 8.7 (was below 8.6) and a forward-compatibility workflow runs the suite on PHP 8.6 and on Symfony 8.2.
 - Demo: runs in UiKit's demo platform shell (`nowo-tech/ui-kit-bundle` ^2.60); the demo's own header is gone and the pages use the shell page headers and section cards. Demo only, no bundle change.
 
