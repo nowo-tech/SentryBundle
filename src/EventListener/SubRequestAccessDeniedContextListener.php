@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\EventListener;
 
+use Nowo\SentryBundle\Internal\SentryGateway;
 use Nowo\SentryBundle\Sentry\AccessDeniedExceptionHelper;
 use Nowo\SentryBundle\Sentry\BeforeSendHandler;
+use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
+use Sentry\State\Scope;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -23,14 +26,18 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
  */
 final class SubRequestAccessDeniedContextListener
 {
+    private readonly ?SentryGateway $sentry;
+
     /**
+     * @param HubInterface|Sentry|null $sentryHub The hub (sentry-symfony 5.x) or the Sentry service (6.x)
      * @param array<string, mixed> $config
      */
     public function __construct(
-        private readonly ?HubInterface $sentryHub,
+        HubInterface|Sentry|null $sentryHub,
         private readonly RequestStack $requestStack,
         private readonly array $config
     ) {
+        $this->sentry = SentryGateway::from($sentryHub);
     }
 
     public function __invoke(ExceptionEvent $event): void
@@ -39,8 +46,8 @@ final class SubRequestAccessDeniedContextListener
             return;
         }
 
-        $hub = $this->sentryHub;
-        if (!$hub instanceof HubInterface) {
+        $sentry = $this->sentry;
+        if (!$sentry instanceof SentryGateway) {
             return;
         }
 
@@ -54,14 +61,14 @@ final class SubRequestAccessDeniedContextListener
             return;
         }
 
-        $this->enrichScope($event->getRequest(), $hub);
+        $this->enrichScope($event->getRequest(), $sentry);
     }
 
-    private function enrichScope(Request $request, HubInterface $hub): void
+    private function enrichScope(Request $request, SentryGateway $sentry): void
     {
         $parentRequest = $this->requestStack->getParentRequest();
 
-        $hub->configureScope(static function ($scope) use ($request, $parentRequest): void {
+        $sentry->configureScope(static function (Scope $scope) use ($request, $parentRequest): void {
             $scope->setTag('access_denied.origin', 'sub_request_broke_parent');
             $scope->setTag('access_denied.sub_request', 'true');
             $scope->setExtra('access_denied.route', $request->attributes->get('_route'));

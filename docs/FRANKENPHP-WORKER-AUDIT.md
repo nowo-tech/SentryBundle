@@ -19,6 +19,7 @@
   - [W-02 — `ReportedSqlExceptionRegistry` keys on `spl_object_id()` without holding the object (Medium, scenario B)](#w-02--reportedsqlexceptionregistry-keys-on-spl_object_id-without-holding-the-object-medium-scenario-b)
   - [W-03 — Per-call context of `captureException()` / `captureMessage()` stays on the scope (Low)](#w-03--per-call-context-of-captureexception--capturemessage-stays-on-the-scope-low)
 - [Usage recommendations in worker mode](#usage-recommendations-in-worker-mode)
+- [sentry-symfony 6.x (1.13.2)](#sentry-symfony-6x-1132)
 - [Re-audit triggers](#re-audit-triggers)
 
 ## Execution model assumed
@@ -98,6 +99,14 @@ No other findings. Listeners keep no per-request data in their own properties, t
 - Keep `nowo_sentry.request_listener.priority` below 512 (default `0`).
 - Calls to `nowo_sentry.error_reporter` `setUser()` / `setContext()` from application code are safe only because of the per-request runtime context; do not call them from long-lived code outside a request (e.g. at kernel boot), because that data would become the baseline of every future request.
 - The Sentry SDK flushes buffered events in `endContext()` on `kernel.terminate`; configure the Sentry transport `http_timeout` / `http_connect_timeout` so a slow Sentry endpoint does not hold worker threads.
+
+## sentry-symfony 6.x (1.13.2)
+
+sentry-symfony 6 replaces the hub with a global scope and one isolation scope per request (`RuntimeContextListener`
+starts it on the main `kernel.request` and ends it on `kernel.terminate` / `reset()`). `Internal\SentryGateway` keeps
+only the shared `Sentry\SentryBundle\Sentry` service, never a scope or a client, and writes to the current isolation
+scope, never to the global one. The request listener still clears the previous user first, so the result does not depend
+on the runtime context. `WorkerUserContextTest` and `DddHostPortsKernelTest` run on 5.10, 5.18 and 6.0 in CI.
 
 ## Re-audit triggers
 

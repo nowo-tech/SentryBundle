@@ -9,6 +9,9 @@ use Nowo\SentryBundle\NowoSentryBundle;
 use Sentry\SentryBundle\SentryBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\Kernel;
 
@@ -25,12 +28,14 @@ final class PortsTestKernel extends Kernel
     /**
      * @param array<string, mixed> $config nowo_sentry configuration
      * @param Closure(ContainerConfigurator): void $services host services
+     * @param CompilerPassInterface|null $latePass a host pass that runs after the bundle's
      */
     public function __construct(
         private readonly string $id,
         private readonly array $config,
         private readonly Closure $services,
         bool $debug = true,
+        private readonly ?CompilerPassInterface $latePass = null,
     ) {
         parent::__construct('test', $debug);
     }
@@ -40,6 +45,13 @@ final class PortsTestKernel extends Kernel
         yield new FrameworkBundle();
         yield new SentryBundle();
         yield new NowoSentryBundle();
+    }
+
+    protected function build(ContainerBuilder $container): void
+    {
+        if ($this->latePass !== null) {
+            $container->addCompilerPass($this->latePass, PassConfig::TYPE_BEFORE_OPTIMIZATION, -64);
+        }
     }
 
     public function getProjectDir(): string

@@ -9,6 +9,10 @@ parameters:
         - demo/*
         - vendor/*
     reportUnmatchedIgnoredErrors: false
+    # sentry-symfony 6.x types while the lock installs 5.x (the bundle supports both).
+    scanFiles:
+        - tests/Support/Sdk6/Sentry.php
+        - tests/Support/Sdk6/NoOpClient.php
     treatPhpDocTypesAsCertain: false
     ignoreErrors: []
 

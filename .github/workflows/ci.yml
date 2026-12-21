@@ -193,6 +193,35 @@ jobs:
           fi
           echo "✅ coverage.xml generated"
 
+  # Both sides of the Sentry SDK change: sentry-symfony 5.x (hub) and 6.x (hub removed, `Sentry` service). The other
+  # cells test the locked version only. Runs in light mode too: a Dependabot bump of the SDK is a deps-only PR.
+  sentry-sdk:
+    name: Sentry SDK - sentry-symfony ${{ matrix.sentry }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sentry: ['5.10.0', '^5.18', '^6.0']
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependencies with sentry-symfony ${{ matrix.sentry }}
+        run: |
+          composer require "sentry/sentry-symfony:${{ matrix.sentry }}" --no-interaction --no-update
+          composer update "sentry/*" --with-all-dependencies --no-interaction --prefer-dist --no-progress
+          composer show "sentry/*"
+
+      - name: Tests
+        run: composer test -- --no-coverage
+
   static-analysis:
     name: Static analysis (PHPStan, Rector, Igor)
     runs-on: ubuntu-latest

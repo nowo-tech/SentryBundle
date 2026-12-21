@@ -68,7 +68,7 @@ nowo_sentry:
         set_domain_tag: true            # Set domain tag in Sentry scope
         set_environment_tag: true       # Set environment tag in Sentry scope
         set_user_info: true             # Set user information in Sentry scope
-        send_user_identifier: null  # 1.12+: null = follow sentry send_default_pii; the e-mail is not sent by default
+        send_user_identifier: null  # 1.12+: null = follow the Sentry client; the e-mail is not sent by default
         set_session_id: true            # Set session ID in Sentry scope extra data
         priority: 0                      # Event listener priority
 ```
@@ -100,9 +100,11 @@ nowo_sentry:
 
 - **`send_user_identifier`** (boolean or `null`, default: `null`; 1.12+)
   - `true`: the default provider sends `getUserIdentifier()` (often an e-mail) as `id` and `username` (pre-1.12).
-  - `false`: never sends the identifier.
-  - `null`: follows the Sentry client's user-info policy: `data_collection.user_info` (sentry-php 4.34+), else
-    `send_default_pii` (`false` unless you enabled it).
+  - `false`: the provider never sends the identifier. On sentry-symfony 6.x the SDK does not send it either, unless you
+    set `sentry.options.data_collection.user_info: true` (see [Privacy](#privacy-pii-sent-to-sentry)).
+  - `null`: follows the Sentry client's user-info policy: `data_collection.user_info` when you configure
+    `sentry.options.data_collection`, else `send_default_pii` on sentry-symfony 5.x (`false` unless you enabled it) and
+    `false` on 6.x. Configuring any key of `data_collection` counts: `user_info` is then on unless you set it to `false`.
   - Otherwise the default provider sends only `id`: the user's `getId()`, or an HMAC of the identifier. If `getId()`
     is itself personal data (e-mail, national id), implement `user_context_provider`.
 
@@ -632,6 +634,17 @@ Review your privacy policy before enabling optional fields. By default this bund
 | `request_listener` | Extra `session_id` | **off** (`set_session_id: false`) |
 | `sub_request_access_denied_listener` | Tags `access_denied.*`; extras route/URI/controller (and parent request when available) | on |
 | `dbal_exception_reporter` | Extra `sql` (truncated), `connection`, `sql_state` | on when Doctrine is present |
+
+**sentry-symfony 6.x** also collects user info itself (identifier, impersonating user, IP address) unless told otherwise.
+When you do not set `sentry.options.data_collection.user_info`, this bundle sets it to `false` if `set_user_info` is
+`false`, `send_user_identifier` is `false`, or `data_collection` is not configured. A value you set is kept; `true`
+against one of those two settings triggers a notice in debug builds only, so check production with
+`php bin/console debug:config sentry --env=prod`. On 5.x the bundle does not change it.
+
+When the bundle turns `user_info` off and you did not set `data_collection.http_headers`, it also filters the
+`X-Forwarded-For` and `X-Real-IP` request headers. If you set either option yourself, see
+[SECURITY](SECURITY.md#scrubbing-sensitive-data-before_send) for the headers to filter. None of this protects an
+application that replaces the `sentry.client.options` or `sentry.client` service: set the options there.
 
 SQL statements and user identifiers can contain personal or sensitive data. Prefer `set_session_id: false`, restrict `sql_states`, and/or lower `max_sql_length` when needed. Sentry project scrubbing rules remain the last line of defense.
 

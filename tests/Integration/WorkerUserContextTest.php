@@ -6,10 +6,10 @@ namespace Nowo\SentryBundle\Tests\Integration;
 
 use Nowo\SentryBundle\EventListener\SentryRequestListener;
 use Nowo\SentryBundle\Tests\Kernel\TestKernel;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use Nowo\SentryBundle\Tests\Unit\User\IdUser;
 use Nowo\SentryBundle\User\DefaultSentryUserContextProvider;
 use Nowo\SentryBundle\User\SentryUserContextProviderInterface;
-use Sentry\State\HubInterface;
 use Sentry\State\Scope;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -51,9 +51,9 @@ final class WorkerUserContextTest extends KernelTestCase
     {
         self::bootKernel();
         $container = self::getContainer();
-        $hub       = $container->get(HubInterface::class);
+        $hub       = $container->get(SentryApi::serviceId());
         $provider  = $container->get(SentryUserContextProviderInterface::class);
-        self::assertInstanceOf(HubInterface::class, $hub);
+        self::assertInstanceOf(SentryApi::serviceId(), $hub);
         self::assertInstanceOf(SentryUserContextProviderInterface::class, $provider);
 
         $alice = new IdUser(41, 'alice@example.com');
@@ -77,7 +77,7 @@ final class WorkerUserContextTest extends KernelTestCase
             $listener->onKernelRequest(new RequestEvent($kernel, Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
 
             $seen = 'unset';
-            $hub->configureScope(static function (Scope $scope) use (&$seen): void {
+            SentryApi::scope($hub, static function (Scope $scope) use (&$seen): void {
                 $seen = $scope->getUser()?->getId();
             });
             self::assertSame($expectedId, $seen, 'request ' . $i);
@@ -98,8 +98,8 @@ final class WorkerUserContextTest extends KernelTestCase
     public function testCustomKeysAndImpersonatorOfUserADoNotCarryOverToUserB(): void
     {
         self::bootKernel();
-        $hub = self::getContainer()->get(HubInterface::class);
-        self::assertInstanceOf(HubInterface::class, $hub);
+        $hub = self::getContainer()->get(SentryApi::serviceId());
+        self::assertInstanceOf(SentryApi::serviceId(), $hub);
 
         // A stateless host provider that adds custom keys for some users only (audit KZ-S-M1).
         $provider = new class implements SentryUserContextProviderInterface {
@@ -118,23 +118,21 @@ final class WorkerUserContextTest extends KernelTestCase
         for ($i = 0; $i < 500; ++$i) {
             $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('alice', null), 'main'));
             // sentry-symfony's LoginListener adds impersonation metadata to the scope user of request A.
-            $hub->configureScope(static function (Scope $scope): void {
+            SentryApi::scope($hub, static function (Scope $scope): void {
                 $scope->setUser(['impersonator_username' => 'root-admin']);
             });
             $listener->onKernelRequest(new RequestEvent($kernel, Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
-            $hub->configureScope(function (Scope $scope): void {
+            SentryApi::scope($hub, function (Scope $scope): void {
                 $this->assertSame('A', $scope->getUser()?->getId());
-                $this->assertSame('vip', $scope->getUser()?->getSegment());
-                $this->assertSame(['tenant' => 'tenant-A', 'plan' => 'gold'], $scope->getUser()?->getMetadata());
+                $this->assertSame(['vip', ['tenant' => 'tenant-A', 'plan' => 'gold']], SentryApi::segmentAndMetadata($scope->getUser()));
             });
 
             $tokenStorage->setToken(new UsernamePasswordToken(new InMemoryUser('bob', null), 'main'));
             $listener->onKernelRequest(new RequestEvent($kernel, Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
-            $hub->configureScope(function (Scope $scope): void {
+            SentryApi::scope($hub, function (Scope $scope): void {
                 $user = $scope->getUser();
                 $this->assertSame('B', $user?->getId());
-                $this->assertNull($user?->getSegment());
-                $this->assertSame([], $user?->getMetadata(), 'metadata of user A leaked to user B');
+                $this->assertSame([null, []], SentryApi::segmentAndMetadata($user), 'segment or metadata of user A leaked to user B');
             });
         }
     }

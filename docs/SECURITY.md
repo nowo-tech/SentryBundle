@@ -80,6 +80,11 @@ when@prod:
             set_session_id: false
 ```
 
+With sentry-symfony 6.x, `set_user_info: false` also turns off the SDK's own collection of user info (identifier,
+impersonating user, IP address), unless you set `sentry.options.data_collection.user_info` yourself. Behind a proxy, the
+client's IP address is also in request headers: the bundle then filters `X-Forwarded-For` and `X-Real-IP`, unless you set
+`data_collection.http_headers`.
+
 Enable `set_user_info` / `set_session_id` in production only after an explicit privacy review. Prefer host-app `before_send` scrubbing for cookies/headers (see below) and Sentry project server-side scrubbing rules.
 
 
@@ -91,8 +96,31 @@ Configure scrubbing in the host application's `config/packages/sentry.yaml` (off
 sentry:
     options:
         before_send: 'sentry.callback.before_send'
-        send_default_pii: false
+        send_default_pii: false # sentry-symfony 5.x; removed in 6.x, where data_collection replaces it
 ```
+
+With sentry-symfony 6.x, remove `send_default_pii` and choose what is collected. Cookies, headers and request bodies are
+collected by default, with the values of sensitive names filtered:
+
+```yaml
+sentry:
+    options:
+        before_send: 'sentry.callback.before_send'
+        data_collection:
+            user_info: false
+            cookies: { mode: off }
+            http_headers:
+                request: { mode: denyList, terms: [x-forwarded-for, x-real-ip] }
+            http_bodies: []
+```
+
+`user_info: false` does not cover request bodies: an event of a login request contains the submitted form, with the user
+name (often an e-mail) in clear and the password filtered. `http_bodies: []` leaves every body out.
+
+`user_info: false` does not cover request headers either. Set the `http_headers` terms above when you configure
+`user_info` or `http_headers` yourself: behind a proxy those headers contain the client's IP address. The terms add to the
+SDK's own list, so `Authorization` stays filtered and `Cookie` is never sent as a header. If your proxy uses another
+header, such as `Forwarded`, add its name.
 
 Example callback service to strip cookies and headers from events:
 
@@ -104,11 +132,9 @@ final class SentryBeforeSendCallback
 {
     public function __invoke(Event $event, ?EventHint $hint): ?Event
     {
-        $request = $event->getRequest();
-        if ($request !== null) {
-            $request->setHeaders([]);
-            $request->setCookies([]);
-        }
+        $request = $event->getRequest(); // an array
+        unset($request['headers'], $request['cookies']);
+        $event->setRequest($request);
 
         return $event;
     }

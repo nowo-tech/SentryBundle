@@ -6,6 +6,7 @@ namespace Nowo\SentryBundle\Tests\Unit\Equivalence;
 
 use Nowo\SentryBundle\EventListener\SentryRequestListener;
 use Nowo\SentryBundle\Tests\Support\Legacy\DefaultSentryUserContextProviderV1120;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use Nowo\SentryBundle\Tests\Unit\User\IdUser;
 use Nowo\SentryBundle\Tests\Unit\User\ParameterContainer;
 use Nowo\SentryBundle\Tests\Unit\User\StringId;
@@ -19,9 +20,7 @@ use Nowo\SentryBundle\User\UserRefFactory;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
-use Sentry\ClientBuilder;
-use Sentry\ClientInterface;
-use Sentry\State\Hub;
+use Sentry\SentryBundle\Sentry;
 use Sentry\State\HubInterface;
 use Sentry\State\Scope;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -66,8 +65,12 @@ final class UserContextEquivalenceMatrixTest extends TestCase
             foreach ([true, false, null] as $send) {
                 foreach ([null, '', 'k3y-for-tests'] as $key) {
                     foreach (self::parameters() as $parametersName => $parameters) {
-                        $reference = new DefaultSentryUserContextProviderV1120($hub, $send, $key, $parameters);
-                        $provider  = new DefaultSentryUserContextProvider($hub, $send, $key, $parameters);
+                        // 1.12.0 only knows the hub. On sentry-symfony 6 its answer for a client that collects user info
+                        // is the one of the explicit opt-in.
+                        $reference = SentryApi::hasHub()
+                            ? new DefaultSentryUserContextProviderV1120($hub instanceof HubInterface ? $hub : null, $send, $key, $parameters)
+                            : new DefaultSentryUserContextProviderV1120(null, $send ?? $hubName === 'pii on', $key, $parameters);
+                        $provider = new DefaultSentryUserContextProvider($hub, $send, $key, $parameters);
                         foreach (self::users() as $userName => $user) {
                             // 1.12 threw for a Stringable id whose __toString() throws: the listener then sent no user (null).
                             try {
@@ -169,7 +172,7 @@ final class UserContextEquivalenceMatrixTest extends TestCase
      */
     private function scopeUser(SentryUserContextProviderInterface|UserContextProviderInterface $provider, ?UserInterface $user): ?array
     {
-        $hub          = new Hub(ClientBuilder::create([])->getClient());
+        $hub          = SentryApi::newService(SentryApi::client(false));
         $tokenStorage = new TokenStorage();
         $tokenStorage->setToken($user instanceof UserInterface ? new UsernamePasswordToken($user, 'main') : null);
         $security = new Security(new ServiceLocator(['security.token_storage' => static fn (): TokenStorage => $tokenStorage]));
@@ -177,32 +180,26 @@ final class UserContextEquivalenceMatrixTest extends TestCase
         $listener->onKernelRequest(new RequestEvent($this->createStub(HttpKernelInterface::class), Request::create('https://example.com/'), HttpKernelInterface::MAIN_REQUEST));
 
         $seen = null;
-        $hub->configureScope(static function (Scope $scope) use (&$seen): void {
-            $scopeUser = $scope->getUser();
-            $seen      = $scopeUser === null ? null : ['id' => $scopeUser->getId(), 'username' => $scopeUser->getUsername(), 'segment' => $scopeUser->getSegment(), 'metadata' => $scopeUser->getMetadata()];
+        SentryApi::scope($hub, static function (Scope $scope) use (&$seen): void {
+            $scopeUser            = $scope->getUser();
+            [$segment, $metadata] = SentryApi::segmentAndMetadata($scopeUser);
+            $seen                 = $scopeUser === null ? null : ['id' => $scopeUser->getId(), 'username' => $scopeUser->getUsername(), 'segment' => $segment, 'metadata' => $metadata];
         });
 
         return $seen;
     }
 
     /**
-     * @return array<string, HubInterface|null>
+     * @return array<string, HubInterface|Sentry|null>
      */
     private static function hubs(): array
     {
-        $broken = new class extends Hub {
-            public function getClient(): ?ClientInterface
-            {
-                throw new RuntimeException('boom');
-            }
-        };
-
         return [
             'no hub'         => null,
-            'hub, no client' => new Hub(),
-            'pii on'         => new Hub(ClientBuilder::create(['send_default_pii' => true])->getClient()),
-            'pii off'        => new Hub(ClientBuilder::create(['send_default_pii' => false])->getClient()),
-            'throwing hub'   => $broken,
+            'hub, no client' => SentryApi::newService(),
+            'pii on'         => SentryApi::newService(SentryApi::client(true)),
+            'pii off'        => SentryApi::newService(SentryApi::client(false)),
+            'throwing hub'   => SentryApi::brokenService(),
         ];
     }
 

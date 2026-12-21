@@ -12,8 +12,8 @@ use Nowo\SentryBundle\Doctrine\DBAL\Middleware\SentryDbalExceptionMiddleware;
 use Nowo\SentryBundle\Doctrine\DBAL\ReportedSqlExceptionRegistry;
 use Nowo\SentryBundle\Doctrine\DBAL\SqlExceptionReporter;
 use Nowo\SentryBundle\Service\SentryErrorReporter;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use PHPUnit\Framework\TestCase;
-use Sentry\State\HubInterface;
 
 /**
  * @author Héctor Franco Aceituno <hectorfranco@nowo.tech>
@@ -35,7 +35,7 @@ final class SentryDbalExceptionMiddlewareTest extends TestCase
             ->willReturn($innerConnection);
 
         $reporter = new SqlExceptionReporter(
-            new SentryErrorReporter($this->createMock(HubInterface::class)),
+            new SentryErrorReporter($this->createMock(SentryApi::serviceId())),
             new ReportedSqlExceptionRegistry(),
             ['enabled' => true, 'sql_states' => []],
         );

@@ -58,7 +58,7 @@ See user stories US-01…US-07 in [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](../../docs
 
 ### Bundle & configuration
 
-- **FR-BUNDLE-001**: `NowoSentryBundle` MUST complement (not replace) `sentry/sentry-symfony`; alias `nowo_sentry`.
+- **FR-BUNDLE-001**: `NowoSentryBundle` MUST complement (not replace) `sentry/sentry-symfony`; alias `nowo_sentry`. It MUST report on every sentry-symfony version `composer.json` allows: 5.x (`HubInterface`) and 6.x (`Sentry` service).
 - **FR-CFG-001**: Config tree MUST define disable-able nodes: `request_listener`, `ignore_access_denied_listener`, `before_send_handler`, `sub_request_access_denied_listener`, `uptime_bot_listener`, `error_reporter`, `dbal_exception_reporter` with documented sub-keys.
 - **FR-CFG-002**: Extension MUST load `services.yaml`, inject per-feature config arrays and `%kernel.environment%`; conditionally load `doctrine_dbal.yaml` when Doctrine DBAL middleware is available.
 - **FR-CFG-003**: `Configuration::generateConfigFile()` MUST write documented default YAML when `symfony/yaml` is available (used by install flows/tests).

@@ -1,6 +1,6 @@
 # Sentry Bundle
 
-[![CI](https://github.com/nowo-tech/SentryBundle/actions/workflows/ci.yml/badge.svg)](https://github.com/nowo-tech/SentryBundle/actions/workflows/ci.yml) [![Packagist Version](https://img.shields.io/packagist/v/nowo-tech/sentry-bundle.svg?style=flat)](https://packagist.org/packages/nowo-tech/sentry-bundle) [![Packagist Downloads](https://img.shields.io/packagist/dt/nowo-tech/sentry-bundle.svg)](https://packagist.org/packages/nowo-tech/sentry-bundle) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php)](https://php.net) [![Symfony](https://img.shields.io/badge/Symfony-7.0%20%7C%207.4%20%7C%208.0%20%7C%208.1%2B-000000?logo=symfony)](https://symfony.com) [![GitHub stars](https://img.shields.io/github/stars/nowo-tech/SentryBundle.svg?style=social&label=Star)](https://github.com/nowo-tech/SentryBundle) [![Coverage](https://img.shields.io/badge/Coverage-99.78%25-brightgreen)](#tests-and-coverage)
+[![CI](https://github.com/nowo-tech/SentryBundle/actions/workflows/ci.yml/badge.svg)](https://github.com/nowo-tech/SentryBundle/actions/workflows/ci.yml) [![Packagist Version](https://img.shields.io/packagist/v/nowo-tech/sentry-bundle.svg?style=flat)](https://packagist.org/packages/nowo-tech/sentry-bundle) [![Packagist Downloads](https://img.shields.io/packagist/dt/nowo-tech/sentry-bundle.svg)](https://packagist.org/packages/nowo-tech/sentry-bundle) [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php)](https://php.net) [![Symfony](https://img.shields.io/badge/Symfony-7.0%20%7C%207.4%20%7C%208.0%20%7C%208.1%2B-000000?logo=symfony)](https://symfony.com) [![GitHub stars](https://img.shields.io/github/stars/nowo-tech/SentryBundle.svg?style=social&label=Star)](https://github.com/nowo-tech/SentryBundle) [![Coverage](https://img.shields.io/badge/Coverage-99.80%25-brightgreen)](#tests-and-coverage)
 
 > ⭐ **Found this useful?** Give it a star on GitHub! It helps us maintain and improve the project.
 
@@ -50,7 +50,7 @@ return [
 **Important**: 
 - This bundle **complements** the official Sentry Symfony bundle (`Sentry\SentryBundle\SentryBundle`).
 - Register `SentryBundle` first (or via its own Flex recipe), then `NowoSentryBundle`.
-- Make sure you have `sentry/sentry-symfony` installed and configured.
+- Make sure you have `sentry/sentry-symfony` (`^5.10` or `^6.0`) installed and configured.
 - Your existing `config/packages/sentry.yaml` configuration will continue to work as before.
 
 ## Requirements
@@ -84,7 +84,7 @@ nowo_sentry:
     set_domain_tag: true      # Set domain tag in Sentry scope
     set_environment_tag: true    # Set environment tag in Sentry scope
     set_user_info: true       # Set user information in Sentry scope
-    send_user_identifier: null  # 1.12+: null = follow sentry send_default_pii; the e-mail is not sent by default
+    send_user_identifier: null  # 1.12+: null = follow the Sentry client; the e-mail is not sent by default
     set_session_id: false     # Disabled by default; enable only when needed for correlation
     priority: 0           # Event listener priority
   
@@ -413,12 +413,12 @@ open coverage/index.html
 - `tests/Integration/` — bundle wiring (e.g. `BundleIntegrationTest.php`)
 - `tests/Fixtures/` / `tests/Kernel/` — test kernel and config
 
-Line coverage is **≥99%** (currently **99.78%**, 909/911 lines in CI on PHP 8.2–8.5). The two uncovered lines are one method each in `UserContextProvidersPass` and `DefaultSentryUserContextProvider` (1.12/1.13 user context wiring).
+Line coverage is **≥99%** (currently **99.80%**, 1008/1010 lines in CI on PHP 8.2–8.5). The two uncovered lines are one method each in `UserContextProvidersPass` and `DefaultSentryUserContextProvider` (1.12/1.13 user context wiring).
 
 ## Tests and coverage
 
 - Tests: PHPUnit (PHP)
-- PHP: 99.78% (≥99% required; see note above)
+- PHP: 99.80% (≥99% required; see note above)
 
 ## License
 

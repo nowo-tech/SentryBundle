@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace Nowo\SentryBundle\Tests\Unit\Service;
 
 use Nowo\SentryBundle\Service\SentryErrorReporter;
+use Nowo\SentryBundle\Tests\Support\SentryApi;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Sentry\ClientBuilder;
 use Sentry\Event;
-use Sentry\State\Hub;
+use Sentry\SentryBundle\Sentry;
+use Sentry\State\HubInterface;
 
 /**
  * Long-running worker without any scope/kernel reset: per-call context passed to captureException()
@@ -23,7 +25,7 @@ final class SentryErrorReporterWorkerModeTest extends TestCase
     /** @var list<Event> */
     private array $events = [];
 
-    private Hub $hub;
+    private HubInterface|Sentry $hub;
 
     protected function setUp(): void
     {
@@ -36,7 +38,7 @@ final class SentryErrorReporterWorkerModeTest extends TestCase
                 return null;
             },
         ])->getClient();
-        $this->hub = new Hub($client);
+        $this->hub = SentryApi::newService($client);
     }
 
     public function testPerCallContextOfCaptureExceptionDoesNotLeakIntoNextRequest(): void
