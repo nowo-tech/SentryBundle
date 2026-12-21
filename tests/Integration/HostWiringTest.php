@@ -13,6 +13,9 @@ use Nowo\SentryBundle\Tests\Support\SentryApi;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use stdClass;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\Filesystem\Filesystem;
 
@@ -62,10 +65,35 @@ final class HostWiringTest extends TestCase
             $container->services()->defaults()->bind(SentryApi::serviceId() . ' $sentryHub', service(SentryApi::serviceId()))
                 ->set('host.reporter', SentryErrorReporter::class)->public();
         }];
+        foreach (['type' => SentryApi::serviceId(), 'name' => '$sentryHub', 'type and name' => SentryApi::serviceId() . ' $sentryHub'] as $name => $key) {
+            yield 'child of a parent bound by ' . $name => [static function (ContainerConfigurator $container) use ($key): void {
+                $container->services()->set('host.parent', SentryErrorReporter::class)->abstract()->bind($key, service(SentryApi::serviceId()));
+                $container->services()->set('host.reporter')->parent('host.parent')->autowire()->public();
+            }];
+            yield 'child with the class, of a parent bound by ' . $name => [static function (ContainerConfigurator $container) use ($key): void {
+                $container->services()->set('host.parent')->abstract()->bind($key, service(SentryApi::serviceId()));
+                $container->services()->set('host.reporter', SentryErrorReporter::class)->parent('host.parent')->autowire()->public();
+            }];
+        }
         yield 'class in a parameter' => [static function (ContainerConfigurator $container): void {
             $container->parameters()->set('app.reporter_class', SentryErrorReporter::class);
             $container->services()->set('host.reporter', '%app.reporter_class%')->autowire()->public();
         }];
+    }
+
+    public function testAnUnrelatedClassSetByALaterPassBuilds(): void
+    {
+        $this->kernel = new PortsTestKernel(uniqid('wiring', true), [], static function (ContainerConfigurator $container): void {
+            $container->services()->set('host.late', '%app.class_set_later%')->public();
+        }, false, new class implements CompilerPassInterface {
+            public function process(ContainerBuilder $container): void
+            {
+                $container->setParameter('app.class_set_later', stdClass::class);
+            }
+        });
+        $this->kernel->boot();
+
+        self::assertInstanceOf(stdClass::class, $this->kernel->getContainer()->get('host.late'));
     }
 
     /**

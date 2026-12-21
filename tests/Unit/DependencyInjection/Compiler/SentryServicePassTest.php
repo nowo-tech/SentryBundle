@@ -115,6 +115,19 @@ final class SentryServicePassTest extends TestCase
         self::assertSame(HubInterface::class, (string) $container->getDefinition('host.reporter')->getArgument('$sentryHub'));
     }
 
+    public function testAClassWhoseParameterALaterPassSetsIsUnknown(): void
+    {
+        $container = $this->container(HubInterface::class);
+        $container->setDefinition('host.late', new Definition('%app.class_set_later%'));
+        $container->setDefinition('host.late_child', new ChildDefinition('host.late'));
+        $container->setDefinition('host.reporter', (new Definition(SentryErrorReporter::class))->setAutowired(true));
+
+        (new SentryServicePass())->process($container);
+
+        self::assertSame([], $container->getDefinition('host.late')->getArguments());
+        self::assertSame(HubInterface::class, (string) $container->getDefinition('host.reporter')->getArgument('$sentryHub'));
+    }
+
     public function testAnAliasForTheArgumentNameWinsAsWithAutowiring(): void
     {
         $container = $this->container(HubInterface::class);

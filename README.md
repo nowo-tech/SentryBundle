@@ -413,7 +413,7 @@ open coverage/index.html
 - `tests/Integration/` — bundle wiring (e.g. `BundleIntegrationTest.php`)
 - `tests/Fixtures/` / `tests/Kernel/` — test kernel and config
 
-Line coverage is **≥99%** (currently **99.80%**, 999/1001 lines in CI on PHP 8.2–8.5). The two uncovered lines are one method each in `UserContextProvidersPass` and `DefaultSentryUserContextProvider` (1.12/1.13 user context wiring).
+Line coverage is **≥99%** (currently **99.80%**, 1008/1010 lines in CI on PHP 8.2–8.5). The two uncovered lines are one method each in `UserContextProvidersPass` and `DefaultSentryUserContextProvider` (1.12/1.13 user context wiring).
 
 ## Tests and coverage
 

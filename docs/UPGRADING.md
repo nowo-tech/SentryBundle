@@ -68,7 +68,11 @@ the [changelog](CHANGELOG.md#unreleased)). After the update, clear the cache of 
 3. **Check what is sent from now on.** This bundle turns `sentry.options.data_collection.user_info` off unless you set it
    yourself, when `set_user_info` is `false`, `send_user_identifier` is `false`, or `data_collection` is not configured.
    - If you want sentry-symfony to collect user info, set `user_info: true`. Your value is always kept; if it contradicts
-     one of those two settings, building the container triggers a notice.
+     one of those two settings, a debug build of the container triggers a notice. A production build shows nothing: check
+     the value with `php bin/console debug:config sentry --env=prod`.
+   - Behind a proxy, the `X-Forwarded-For` and `X-Real-IP` request headers contain the client's IP address. This bundle
+     filters them when it turns `user_info` off and you did not set `data_collection.http_headers`. If you set `user_info`
+     or `http_headers` yourself, filter them too: see [SECURITY](SECURITY.md#scrubbing-sensitive-data-before_send).
    - If you configure another key of `data_collection` but not `user_info`, and neither setting is `false`, the SDK
      default applies: user info is collected and `send_user_identifier: null` sends the identifier.
    - The body of a login request, with the submitted user name, is not user info: see

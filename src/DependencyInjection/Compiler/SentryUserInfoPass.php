@@ -24,12 +24,15 @@ use const E_USER_DEPRECATED;
  *
  * `sentry.options.data_collection.user_info` becomes `false` when the host did not set it and
  * `request_listener.set_user_info` is false, `request_listener.send_user_identifier` is false, or `data_collection` is
- * not configured (the 5.x default). A value set by the host is kept; `true` against one of those two settings triggers a
- * build-time notice. Nothing changes on 5.x.
+ * not configured (the 5.x default). The proxy headers with the IP address are then filtered too, unless the host configured
+ * `http_headers`. A value set by the host is kept; `true` against one of those two settings triggers a
+ * notice in debug builds. Nothing changes on 5.x.
  */
 final class SentryUserInfoPass implements CompilerPassInterface
 {
     private const OPTIONS_ID = 'sentry.client.options';
+
+    private const IP_HEADERS = ['x-forwarded-for', 'x-real-ip'];
 
     public function process(ContainerBuilder $container): void
     {
@@ -70,7 +73,9 @@ final class SentryUserInfoPass implements CompilerPassInterface
         }
 
         if ($dataCollection === null || $settings !== []) {
-            $options['data_collection'] = ['user_info' => false] + ($dataCollection ?? []);
+            // The IP address is also in these headers behind a proxy. 5.x filters them, 6.x does not. The terms add to the
+            // SDK's own list of sensitive names, which always applies.
+            $options['data_collection'] = ['user_info' => false] + ($dataCollection ?? []) + ['http_headers' => ['request' => ['mode' => 'denyList', 'terms' => self::IP_HEADERS]]];
             // @igor-ignore - Container compile-time DI mutation; not runtime worker state.
             $container->getDefinition(self::OPTIONS_ID)->setArgument(0, $options);
         }

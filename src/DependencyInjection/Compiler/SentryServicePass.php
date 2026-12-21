@@ -16,6 +16,7 @@ use Symfony\Component\DependencyInjection\ChildDefinition;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
+use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\Reference;
 
 use function array_key_exists;
@@ -101,7 +102,16 @@ final class SentryServicePass implements CompilerPassInterface
             return;
         }
 
+        // Before parent definitions are merged into their children: what a parent of the host decides counts too.
         $bindings = $definition->getBindings();
+        foreach ($this->parents($container, $definition) as $parent) {
+            $arguments = $parent->getArguments();
+            if ($parent->getFactory() !== null || array_key_exists(0, $arguments) || array_key_exists('index_0', $arguments) || array_key_exists(self::ARGUMENT, $arguments)) {
+                return;
+            }
+            $bindings += $parent->getBindings();
+        }
+
         if (array_key_exists(self::ARGUMENT, $bindings)) {
             return;
         }
@@ -110,13 +120,13 @@ final class SentryServicePass implements CompilerPassInterface
             if ($binding !== null) {
                 // The same binding under the argument's name: the constructor's union type does not match it.
                 // @igor-ignore - Container compile-time DI mutation; not runtime worker state.
-                $definition->setBindings($bindings + [self::ARGUMENT => $binding]);
+                $definition->setBindings($definition->getBindings() + [self::ARGUMENT => $binding]);
 
                 return;
             }
         }
 
-        if (!$definition->isAutowired() || $this->parentDecides($container, $definition)) {
+        if (!$definition->isAutowired()) {
             return;
         }
 
@@ -127,30 +137,42 @@ final class SentryServicePass implements CompilerPassInterface
     }
 
     /**
-     * Whether the argument or the factory comes from a parent definition of the host.
+     * The parent definitions, nearest first.
+     *
+     * @return iterable<string, Definition> by id
      */
-    private function parentDecides(ContainerBuilder $container, Definition $definition): bool
+    private function parents(ContainerBuilder $container, Definition $definition): iterable
     {
         while ($definition instanceof ChildDefinition && $container->has($definition->getParent())) {
-            $definition = $container->findDefinition($definition->getParent());
-            $arguments  = $definition->getArguments();
-            if ($definition->getFactory() !== null || array_key_exists(0, $arguments) || array_key_exists('index_0', $arguments) || array_key_exists(self::ARGUMENT, $arguments)) {
-                return true;
+            $id         = $definition->getParent();
+            $definition = $container->findDefinition($id);
+
+            yield $id => $definition;
+        }
+    }
+
+    /**
+     * The class of a definition: its own, its parent's, or its id. Null when it is not known yet, because a later compiler
+     * pass sets the parameter it uses.
+     */
+    private function serviceClass(ContainerBuilder $container, Definition $definition, string $id): mixed
+    {
+        $class = $definition->getClass();
+        if ($class === null) {
+            foreach ($this->parents($container, $definition) as $parentId => $parent) {
+                $id    = $parentId;
+                $class = $parent->getClass();
+                if ($class !== null) {
+                    break;
+                }
             }
         }
 
-        return false;
-    }
-
-    /** The class of a definition: its own, its parent's, or its id. */
-    private function serviceClass(ContainerBuilder $container, Definition $definition, string $id): mixed
-    {
-        while ($definition->getClass() === null && $definition instanceof ChildDefinition && $container->has($definition->getParent())) {
-            $id         = $definition->getParent();
-            $definition = $container->findDefinition($id);
+        try {
+            return $container->getParameterBag()->resolveValue($class ?? $id);
+        } catch (ParameterNotFoundException) {
+            return null;
         }
-
-        return $container->getParameterBag()->resolveValue($definition->getClass() ?? $id);
     }
 
     private function installedVersion(): string

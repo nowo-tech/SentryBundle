@@ -638,7 +638,13 @@ Review your privacy policy before enabling optional fields. By default this bund
 **sentry-symfony 6.x** also collects user info itself (identifier, impersonating user, IP address) unless told otherwise.
 When you do not set `sentry.options.data_collection.user_info`, this bundle sets it to `false` if `set_user_info` is
 `false`, `send_user_identifier` is `false`, or `data_collection` is not configured. A value you set is kept; `true`
-against one of those two settings triggers a notice when the container is built. On 5.x the bundle does not change it.
+against one of those two settings triggers a notice in debug builds only, so check production with
+`php bin/console debug:config sentry --env=prod`. On 5.x the bundle does not change it.
+
+When the bundle turns `user_info` off and you did not set `data_collection.http_headers`, it also filters the
+`X-Forwarded-For` and `X-Real-IP` request headers. If you set either option yourself, see
+[SECURITY](SECURITY.md#scrubbing-sensitive-data-before_send) for the headers to filter. None of this protects an
+application that replaces the `sentry.client.options` or `sentry.client` service: set the options there.
 
 SQL statements and user identifiers can contain personal or sensitive data. Prefer `set_session_id: false`, restrict `sql_states`, and/or lower `max_sql_length` when needed. Sentry project scrubbing rules remain the last line of defense.
 

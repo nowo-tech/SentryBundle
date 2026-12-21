@@ -17,9 +17,13 @@ use Symfony\Component\Filesystem\Filesystem;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+use function array_change_key_case;
 use function array_filter;
 use function hash_hmac;
+use function json_encode;
 use function uniqid;
+
+use const JSON_THROW_ON_ERROR;
 
 /**
  * What reaches the Sentry transport about the user when the listeners of sentry-symfony and of this bundle run together
@@ -92,6 +96,50 @@ final class UserInfoPrivacyTest extends TestCase
             'stateless, before the bundle' => self::NOBODY,
             'anonymous'                    => self::NOBODY,
         ], $users);
+    }
+
+    /**
+     * @param array<string, mixed> $listener
+     * @param array<string, mixed>|null $dataCollection
+     */
+    #[DataProvider('headerConfigurations')]
+    public function testTheHeadersOfAProxyDoNotCarryTheIpAddress(array $listener, ?array $dataCollection): void
+    {
+        $this->boot($listener, $dataCollection, false);
+
+        $request = $this->send(Request::create('/fail', 'GET', [], [], [], [
+            'HTTP_X_FORWARDED_FOR' => '203.0.113.7, 198.51.100.9',
+            'HTTP_X_REAL_IP'       => '203.0.113.7',
+            'HTTP_AUTHORIZATION'   => 'Custom test-authorization-value',
+            'HTTP_COOKIE'          => 'preference=test-cookie-value',
+            'HTTP_X_CSRF_TOKEN'    => 'test-csrf-value',
+            'HTTP_X_HOST_HEADER'   => 'kept',
+        ]))->getRequest();
+        $headers = array_change_key_case($request['headers'] ?? []);
+
+        // The filter adds to the SDK's own list and leaves other headers alone.
+        self::assertSame(['kept'], $headers['x-host-header'] ?? null);
+        foreach (['203.0.113.7', '198.51.100.9', 'test-authorization-value', 'test-cookie-value'] as $value) {
+            self::assertStringNotContainsString($value, json_encode($request, JSON_THROW_ON_ERROR));
+        }
+        if (!SentryApi::hasHub()) {
+            // 5.x has no name-based filter.
+            self::assertStringNotContainsString('test-csrf-value', json_encode($request, JSON_THROW_ON_ERROR));
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, array<string, mixed>|null}>
+     */
+    public static function headerConfigurations(): iterable
+    {
+        yield 'defaults' => [[], null];
+        yield 'send_user_identifier: false' => [['send_user_identifier' => false], null];
+        yield 'set_user_info: false' => [['set_user_info' => false], null];
+        if (!SentryApi::hasHub()) {
+            yield 'set_user_info: false, other key' => [['set_user_info' => false], ['queues' => false]];
+            yield 'the documented options' => [[], ['user_info' => false, 'http_headers' => ['request' => ['mode' => 'denyList', 'terms' => ['x-forwarded-for', 'x-real-ip']]]]];
+        }
     }
 
     #[DataProvider('bundleOrders')]

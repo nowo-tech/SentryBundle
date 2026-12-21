@@ -64,15 +64,18 @@ final class SentryUserInfoPassTest extends TestCase
      */
     public static function collectionPolicies(): iterable
     {
-        $off = ['data_collection' => ['user_info' => false]];
-        $on  = ['data_collection' => ['user_info' => true]];
-        $key = ['data_collection' => ['queues' => false]];
+        $headers = ['http_headers' => ['request' => ['mode' => 'denyList', 'terms' => ['x-forwarded-for', 'x-real-ip']]]];
+        $set     = ['data_collection' => ['user_info' => false] + $headers];
+        $off     = ['data_collection' => ['user_info' => false]];
+        $on      = ['data_collection' => ['user_info' => true]];
+        $key     = ['data_collection' => ['queues' => false]];
 
-        yield 'not configured' => [Sentry::class, [], [], $off, false];
-        yield 'not configured, identifier opt-in' => [Sentry::class, ['send_user_identifier' => true], [], $off, false];
+        yield 'not configured' => [Sentry::class, [], [], $set, false];
+        yield 'not configured, identifier opt-in' => [Sentry::class, ['send_user_identifier' => true], [], $set, false];
         yield 'other key only: follows the client' => [Sentry::class, [], $key, $key, false];
-        yield 'other key only, set_user_info: false' => [Sentry::class, ['set_user_info' => false], $key, ['data_collection' => ['user_info' => false, 'queues' => false]], false];
-        yield 'other key only, send_user_identifier: false' => [Sentry::class, ['send_user_identifier' => false], $key, ['data_collection' => ['user_info' => false, 'queues' => false]], false];
+        yield 'other key only, set_user_info: false' => [Sentry::class, ['set_user_info' => false], $key, ['data_collection' => ['user_info' => false, 'queues' => false] + $headers], false];
+        yield 'other key only, send_user_identifier: false' => [Sentry::class, ['send_user_identifier' => false], $key, ['data_collection' => ['user_info' => false, 'queues' => false] + $headers], false];
+        yield 'headers of the host' => [Sentry::class, ['set_user_info' => false], ['data_collection' => ['http_headers' => ['request' => ['mode' => 'off']]]], ['data_collection' => ['user_info' => false, 'http_headers' => ['request' => ['mode' => 'off']]]], false];
         yield 'host true' => [Sentry::class, [], $on, $on, false];
         yield 'host true, set_user_info: false' => [Sentry::class, ['set_user_info' => false], $on, $on, true];
         yield 'host true, send_user_identifier: false' => [Sentry::class, ['send_user_identifier' => false], $on, $on, true];
