@@ -85,6 +85,7 @@ sentry-symfony 6 is really supported. Before, the bundle could be installed with
   `send_user_identifier: false` triggers a notice in debug builds (container build log and deprecation log); a production
   build shows nothing.
 - Dependency updates (2026-12) and the code/test fixes the new tool versions require; no runtime change.
+- Demo lock: `twig/twig` 3.32.1 (security release).
 
 ### Documentation
 
