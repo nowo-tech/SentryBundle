@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Nowo\SentryBundle\Internal;
 
+use Sentry\DataCollection\DataCollectionOptions;
 use Sentry\DataCollection\DataCollectionPolicy;
 use Sentry\EventId;
 use Sentry\NoOpClient;
 use Sentry\SentryBundle\Sentry;
 use Sentry\Severity;
 use Sentry\State\HubInterface;
-use Sentry\State\Scope;
 use Throwable;
 
 use function class_exists;
@@ -24,6 +24,9 @@ use function class_exists;
  *
  * Only one of the two types exists in an installation; naming the other one in a type or an `instanceof` is safe because
  * PHP does not load it.
+ *
+ * Callbacks receive a `SentryScope`: `Sentry\State\Scope` on 5.x, `Sentry\State\IsolationScope` (a `Scope`) on 6.x. The
+ * alias is defined for PHPStan in tests/Support/phpstan-sentry-sdk.php; closures keep the native `Scope` type, valid on both.
  *
  * Worker mode: only the shared service is kept, never a scope or a client. The current ones are resolved on every call.
  *
@@ -46,7 +49,7 @@ final class SentryGateway
     /**
      * Calls the callback with the current scope.
      *
-     * @param callable(Scope): void $callback
+     * @param callable(SentryScope): void $callback
      */
     public function configureScope(callable $callback): void
     {
@@ -62,7 +65,7 @@ final class SentryGateway
     /**
      * Calls the callback with a temporary copy of the current scope, dropped when it returns.
      *
-     * @param callable(Scope): ?EventId $callback
+     * @param callable(SentryScope): ?EventId $callback
      */
     public function withScope(callable $callback): ?EventId
     {
@@ -91,7 +94,7 @@ final class SentryGateway
             $client = $this->sentry->getClient();
 
             // Its options are the SDK defaults, which collect user info: nobody configured that.
-            return !$client instanceof NoOpClient && ($client->getOptions()->getDataCollection()?->shouldCollectUserInfo() ?? false);
+            return !$client instanceof NoOpClient && self::collectsUserInfoBy($client->getOptions()->getDataCollection());
         }
 
         // sentry/sentry 4.34+: `data_collection.user_info` wins over the legacy `send_default_pii`.
@@ -100,5 +103,13 @@ final class SentryGateway
         }
 
         return $this->sentry->getClient()?->getOptions()->shouldSendDefaultPii() ?? false;
+    }
+
+    /**
+     * Nullable so that it type-checks on either SDK: sentry-php 5 always returns the options.
+     */
+    private static function collectsUserInfoBy(?DataCollectionOptions $dataCollection): bool
+    {
+        return $dataCollection?->shouldCollectUserInfo() ?? false;
     }
 }

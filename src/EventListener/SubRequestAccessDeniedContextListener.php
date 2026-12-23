@@ -68,7 +68,7 @@ final class SubRequestAccessDeniedContextListener
     {
         $parentRequest = $this->requestStack->getParentRequest();
 
-        $sentry->configureScope(static function (Scope $scope) use ($request, $parentRequest): void {
+        $sentry->configureScope(/** @param SentryScope $scope */ static function (Scope $scope) use ($request, $parentRequest): void {
             $scope->setTag('access_denied.origin', 'sub_request_broke_parent');
             $scope->setTag('access_denied.sub_request', 'true');
             $scope->setExtra('access_denied.route', $request->attributes->get('_route'));

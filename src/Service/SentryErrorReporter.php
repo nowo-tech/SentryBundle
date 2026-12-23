@@ -80,7 +80,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
             } else {
                 // Per-call data lives in a temporary scope so it is not attached to later events
                 // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-                $eventId = $sentry->withScope(static function (Scope $scope) use ($sentry, $exception, $context, $message): ?EventId {
+                $eventId = $sentry->withScope(/** @param SentryScope $scope */ static function (Scope $scope) use ($sentry, $exception, $context, $message): ?EventId {
                     foreach ($context as $key => $value) {
                         $scope->setExtra((string) $key, $value);
                     }
@@ -137,7 +137,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
             } else {
                 // Per-call data lives in a temporary scope so it is not attached to later events
                 // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-                $eventId = $sentry->withScope(static function (Scope $scope) use ($sentry, $message, $sentryLevel, $context): ?EventId {
+                $eventId = $sentry->withScope(/** @param SentryScope $scope */ static function (Scope $scope) use ($sentry, $message, $sentryLevel, $context): ?EventId {
                     foreach ($context as $key => $value) {
                         $scope->setExtra((string) $key, $value);
                     }
@@ -210,7 +210,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
             );
 
             // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-            $this->sentry->configureScope(static function (Scope $scope) use ($breadcrumb): void {
+            $this->sentry->configureScope(/** @param SentryScope $scope */ static function (Scope $scope) use ($breadcrumb): void {
                 $scope->addBreadcrumb($breadcrumb);
             });
 
@@ -246,7 +246,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
 
         try {
             // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-            $this->sentry->configureScope(static function (Scope $scope) use ($userData): void {
+            $this->sentry->configureScope(/** @param SentryScope $scope */ static function (Scope $scope) use ($userData): void {
                 $scope->setUser($userData);
             });
 
@@ -281,7 +281,7 @@ final class SentryErrorReporter implements ErrorReporterInterface
 
         try {
             // @igor-ignore - Service coordinates I/O or request-scoped work; not unsafe worker singleton state.
-            $this->sentry->configureScope(static function (Scope $scope) use ($context): void {
+            $this->sentry->configureScope(/** @param SentryScope $scope */ static function (Scope $scope) use ($context): void {
                 foreach ($context as $key => $value) {
                     $scope->setExtra((string) $key, $value);
                 }
