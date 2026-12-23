@@ -114,7 +114,7 @@ final class SentryRequestListener
 
             $this->sentry->configureScope(
                 // @igor-ignore - Not shared worker service state.
-                callback: function (Scope $scope) use ($host, $userContext, $session): void {
+                callback: /** @param SentryScope $scope */ function (Scope $scope) use ($host, $userContext, $session): void {
                     try {
                         if ($this->config['set_domain_tag'] ?? true) {
                             $scope->setTag(key: 'domain', value: $host);
