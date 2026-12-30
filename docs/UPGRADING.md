@@ -47,6 +47,19 @@
 
 ## Unreleased
 
+From **1.13.2**:
+
+```bash
+composer update nowo-tech/sentry-bundle
+```
+
+Nothing to do if you only use the services that the bundle registers.
+
+If your application defines one of these classes itself (`SentryErrorReporter`, `SentryRequestListener`,
+`SubRequestAccessDeniedContextListener`, `DefaultSentryUserContextProvider`) and chooses the hub with a binding, 1.13.2
+could ignore it. After the update the service uses the hub you bound: check that its events arrive in the Sentry project you
+expect. You can remove a workaround such as an explicit `$sentryHub` argument, but it keeps working.
+
 ## To 1.13.2
 
 From **1.13.1**:

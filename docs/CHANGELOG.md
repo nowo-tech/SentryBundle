@@ -50,6 +50,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Definitions of the bundle's classes in the host application keep their own hub again** (regression of 1.13.2, on
+  sentry-symfony 5.x and 6.x). Affected: your own definitions of `SentryErrorReporter`, `SentryRequestListener`,
+  `SubRequestAccessDeniedContextListener` and `DefaultSentryUserContextProvider` that choose the hub with a binding in a
+  child definition, with a binding in `_instanceof`, or with `_defaults: bind` when an `_instanceof` rule also matches.
+  The container build failed with "A binding is configured for an argument …", or, when another service used the same
+  binding, the default hub was used without an error. The bundle's own services are not affected.
+- In such definitions, these forms work again too: an argument with the type as its key, an empty argument (`''`), a
+  definition inside another one, and a child definition that is autowired only through its parent.
+  See [UPGRADING](UPGRADING.md#unreleased).
+
 ## [1.13.2] - 2026-12-21
 
 sentry-symfony 6 is really supported. Before, the bundle could be installed with it but reported nothing. See
