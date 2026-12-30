@@ -3,6 +3,7 @@
 ## Table of contents
 
 - [Unreleased](#unreleased)
+- [To 1.13.3](#to-1133)
 - [To 1.13.2](#to-1132)
 - [To 1.13.1](#to-1131)
 - [To 1.13.0](#to-1130)
@@ -46,6 +47,14 @@
 - [Need Help?](#need-help)
 
 ## Unreleased
+
+## To 1.13.3
+
+From **1.13.2**:
+
+```bash
+composer update nowo-tech/sentry-bundle
+```
 
 From **1.13.2**:
 

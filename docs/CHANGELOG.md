@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## Table of contents
 
 - [[Unreleased]](#unreleased)
+- [[1.13.3] - 2026-12-30](#1133---2026-12-30)
 - [[1.13.2] - 2026-12-21](#1132---2026-12-21)
 - [[1.13.1] - 2026-12-13](#1131---2026-12-13)
 - [[1.13.0] - 2026-11-12](#1130---2026-11-12)
@@ -50,6 +51,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.13.3] - 2026-12-30
+
 ### Fixed
 
 - **Definitions of the bundle's classes in the host application keep their own hub again** (regression of 1.13.2, on
@@ -60,7 +63,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   binding, the default hub was used without an error. The bundle's own services are not affected.
 - In such definitions, these forms work again too: an argument with the type as its key, an empty argument (`''`), a
   definition inside another one, and a child definition that is autowired only through its parent.
-  See [UPGRADING](UPGRADING.md#unreleased).
+  See [UPGRADING](UPGRADING.md#to-1133).
+
+[1.13.3]: https://github.com/nowo-tech/SentryBundle/releases/tag/v1.13.3
 
 ## [1.13.2] - 2026-12-21
 
