@@ -26,6 +26,7 @@ This document provides a complete reference for all configuration options availa
   - [Error Reporter Service Configuration](#error-reporter-service-configuration)
 - [Notes](#notes)
   - [Privacy (PII) sent to Sentry](#privacy-pii-sent-to-sentry)
+- [Runtime settings (REQ-RUNTIME-004)](#runtime-settings-req-runtime-004)
 - [Troubleshooting](#troubleshooting)
   - [Listener Not Working](#listener-not-working)
   - [Configuration Not Applied](#configuration-not-applied)
@@ -647,6 +648,34 @@ When the bundle turns `user_info` off and you did not set `data_collection.http_
 application that replaces the `sentry.client.options` or `sentry.client` service: set the options there.
 
 SQL statements and user identifiers can contain personal or sensitive data. Prefer `set_session_id: false`, restrict `sql_states`, and/or lower `max_sql_length` when needed. Sentry project scrubbing rules remain the last line of defense.
+
+## Runtime settings (REQ-RUNTIME-004)
+
+**None DB-capable; every setting is env-only.** This is the documentation-only path of REQ-RUNTIME-004 (rule 6). The
+bundle runs while an error is being reported, and the error can be a failure of the database itself (see
+`dbal_exception_reporter`), so no setting may need a database read. The other reasons are privacy (what personal data
+leaves the application) and wiring that is fixed when the container is built. The Sentry DSN belongs to
+`sentry/sentry-symfony` and is not a setting of this bundle.
+
+| Key | Type | Default | Secret | Env-only | Why env-only |
+| --- | --- | --- | --- | --- | --- |
+| `request_listener.enabled` | bool | `true` | no | yes | compile-time wiring: whether the listener exists |
+| `request_listener.set_domain_tag`, `.set_environment_tag` | bool | `true` | no | yes | content of the error reports; needed while the database is down |
+| `request_listener.set_user_info`, `.send_user_identifier`, `.set_session_id` | bool / bool\|null / bool | `true` / `null` (follows the Sentry client) / `false` | no | yes | **privacy control**: whether personal data is sent to a third party |
+| `request_listener.user_id_hash_key` | string\|null | `null` (derived from `kernel.secret`) | **yes** | yes | **key of the application itself**: HMAC key of the hashed user id |
+| `request_listener.user_context_provider` | string\|null | `null` (the default provider) | no | yes | compile-time wiring: service id |
+| `request_listener.priority`, `sub_request_access_denied_listener.priority`, `uptime_bot_listener.priority` | int | `0` / `256` / `255` | no | yes | compile-time wiring: listener order |
+| `sub_request_access_denied_listener.enabled` | bool | `true` | no | yes | compile-time wiring: whether the listener exists |
+| `before_send_handler.enabled`, `.register_automatically` | bool | `true` | no | yes | compile-time wiring: registers `sentry.options.before_send` |
+| `before_send_handler.ignore_pure_access_denied` | bool | `true` | no | yes | filter of the error reports; needed while the database is down |
+| `before_send_transaction_handler.enabled`, `.register_automatically` | bool | `true` | no | yes | compile-time wiring: registers `sentry.options.before_send_transaction` |
+| `before_send_transaction_handler.max_spans`, `.max_breadcrumbs`, `.max_string_length`, `.max_array_keys`, `.max_array_depth` | int (≥ 0; `max_array_keys` ≥ 1) | `400` / `50` / `2048` / `50` / `3` | no | yes | resource limit: size of one report; needed while the database is down |
+| `uptime_bot_listener.enabled`, `.user_agents`, `.paths` | bool / list / list | `true` / `['SentryUptimeBot/1.0']` / `['/health']` | no | yes | compile-time wiring: which requests are answered before the application runs, also with the database down |
+| `error_reporter.enabled` | bool | `true` | no | yes | compile-time wiring: whether the public service exists |
+| `dbal_exception_reporter.enabled`, `.connections`, `.priority` | bool / list / int | `true` / `[]` (every connection) / `20` | no | yes | compile-time wiring: the Doctrine middleware and its connections |
+| `dbal_exception_reporter.sql_states`, `.deduplicate` | list / bool | `[]` (every SQL exception) / `true` | no | yes | read while a query is failing |
+| `dbal_exception_reporter.max_sql_length` | int | `2000` | no | yes | **privacy control** and resource limit: how much of a statement is sent to a third party |
+| `ignore_access_denied_listener.enabled` | bool | not set | no | yes | deprecated; use `before_send_handler.ignore_pure_access_denied` |
 
 ## Troubleshooting
 
