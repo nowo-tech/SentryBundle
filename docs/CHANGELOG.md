@@ -469,7 +469,7 @@ Dependency refresh, MySQL demo database, CI static analysis and 99% coverage gat
 
 ### Added
 
-- **GitHub Spec Kit**: `.specify/` scaffolding, Cursor Agent skills (`.cursor/skills/speckit-*`), baseline spec [`specs/001-baseline/`](specs/001-baseline/) with 100% `src/` inventory.
+- **GitHub Spec Kit**: `.specify/` scaffolding, Cursor Agent skills (`.cursor/skills/speckit-*`), baseline spec [`specs/001-baseline/`](../specs/001-baseline/) with 100% `src/` inventory.
 - **Documentation**: [`docs/SPEC-KIT.md`](SPEC-KIT.md) (install, structure, usage); expanded [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](SPEC-DRIVEN-DEVELOPMENT.md) with product scope and Spec Kit cross-links; [`docs/SECURITY.md`](SECURITY.md) — data sent to Sentry and `before_send` scrubbing guidance.
 
 ### Changed
