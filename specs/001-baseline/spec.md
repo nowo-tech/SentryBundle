@@ -108,7 +108,7 @@ See user stories US-01…US-07 in [`docs/SPEC-DRIVEN-DEVELOPMENT.md`](../../docs
 
 ## Success Criteria
 
-- **SC-001**: **31/31** production artifacts under `src/` mapped in [`code-inventory.md`](code-inventory.md).
+- **SC-001**: **34/34** production artifacts under `src/` mapped in [`code-inventory.md`](code-inventory.md).
 - **SC-002**: 100% PHPUnit line coverage on `src/` (project standard).
 - **SC-003**: Per-listener and per-feature disable flags verified in unit/integration tests.
 - **SC-004**: Demo routes `/sentry/sql-caught` and `/sentry/sql-uncaught` demonstrate FR-DBAL-003/004 in all demo projects.
